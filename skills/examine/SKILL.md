@@ -5,6 +5,9 @@ description: Audit changes from Assemble with automatic fixes, or turn feedback 
 
 # Examine
 
+Ask questions and request approval naturally in chat. Never use forms,
+interactive prompts or lists of options for the user to choose from.
+
 ## Review loop
 
 Resolve IDs in `.workshop` ignoring leading zeros; report missing or ambiguous IDs or blueprints with a suggested fix.
@@ -44,9 +47,9 @@ Return **incomplete** for missing evidence, **changes requested** for proven man
 
 ## Update policy
 
-Only for explicit policy changes; ordinary feedback needs fresh review. Avoid option menus/forms: recommend a rule and explain trade-offs.
+Only for explicit policy changes; ordinary feedback needs fresh review. Recommend a rule and explain trade-offs.
 Clarify with examples, refine policy and challenge overbroad rules.
-Propose scope, rule, exemptions and enforcement: linter, then ast-grep with fixtures, else standards. End proposals: *Type `approve` to apply the proposed rule.*
+Propose scope, rule, exemptions and enforcement: linter, then ast-grep with fixtures, else standards.
 If ast-grep is needed but missing, ask permission before installing; if declined, discuss alternatives rather than silently weakening enforcement.
 Installation permission does not approve the rule; obtain separate approval before applying it.
 Apply only approved proposals; use project standards and templates or propose location and format for approval. Test valid/invalid cases,

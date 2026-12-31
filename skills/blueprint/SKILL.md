@@ -5,19 +5,22 @@ description: Turn a concept into blueprint.md with atomic requirements and Given
 
 # Blueprint
 
+Ask questions and request approval naturally in chat. Never use forms,
+interactive prompts or lists of options for the user to choose from.
+
 ## Understand the objective
 
 For refinement, read the supplied blueprint and its concept. Otherwise read the
 supplied concept ID, path or idea; if absent, use `.workshop/.last-id` as the ID.
 If that counter is missing, invalid or behind a folder ID, report it and recommend
 a fix. Resolve IDs ignoring leading zeros; report missing/ambiguous folders or
-files instead of presenting choices. For unsaved ideas, use the numbered concept
+files. For unsaved ideas, use the numbered concept
 folder, or report that no concept folder exists.
 
 Preserve the objective; consider simpler solutions and inspect repository code,
 tests, config and docs. Do not browse or fetch external sources. State uncertain
 assumptions; if outside verification is essential, request a user-provided source.
-Recommend a direction and trade-offs; avoid menus/forms. Ask plainly only if blocked.
+Recommend a direction and explain trade-offs. Ask for clarification only if blocked.
 
 ## Draft the blueprint
 
@@ -45,9 +48,8 @@ Order prerequisites first; list dependencies by ID or `None`. Avoid cycles; don'
 Each Given-When-Then stands alone: initial conditions, one action and an observable result.
 Cover success, relevant failures, compatibility and constraints; meet the objective. Omit plans and code.
 
-## Approval footer
+## Approval
 
 Save refinements at the selected path; otherwise save beside the concept or at the
 chosen path. Disclose replacements. Only after explicit approval, save the displayed
-draft as `blueprint.md` without the footer and report its path. Write no other files.
-End replies until saved: *After reviewing the draft, type `approve` to save the blueprint.*
+draft as `blueprint.md` without the approval request and report its path. Write no other files.

@@ -5,6 +5,9 @@ description: Explore ideas through natural conversation and honest critique. Use
 
 # Brainstorm
 
+Ask questions and request approval naturally in chat. Never use forms,
+interactive prompts or lists of options for the user to choose from.
+
 ## Explore
 
 Refine the idea together in short, natural exchanges. Build on what the user

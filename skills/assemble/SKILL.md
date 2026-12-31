@@ -5,6 +5,9 @@ description: Deliver one atomic change from a blueprint using ATDD, independent 
 
 # Assemble
 
+Ask questions and request approval naturally in chat. Never use forms,
+interactive prompts or lists of options for the user to choose from.
+
 Before implementing or revising code, find and apply the project's documented
 standards. If none are available, report that rather than inventing them.
 
@@ -12,7 +15,7 @@ standards. If none are available, report that rather than inventing them.
 
 Use the supplied ID/path or default to `.workshop/.last-id`. Resolve numeric IDs
 to folders, ignoring leading zeros. Report missing/ambiguous IDs or blueprints
-with a suggested fix, not a choice menu. Store evidence in that concept folder;
+with a suggested fix. Store evidence in that concept folder;
 if absent, report the missing location. Map existing changes to requirements,
 preserve unrelated work, and proceed on stated assumptions when safe. If blocked,
 explain why and ask one plain-text question. Resume pending review feedback first;
