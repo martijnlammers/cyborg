@@ -29,6 +29,8 @@ before committing revisions. A prior pass or checked box does not approve later 
 
 ## One audit
 
+Keep the chat response brief: verdict, blockers and next action. Put evidence
+and detailed findings in the review file.
 Clarify scope; never fix, commit, push or delegate. Before reading `proofs/<requirement-ids>.md`, derive scenario checks;
 test behaviour, edges and failures. Temporary checks suffice. Challenge test false positives; review staged,
 unstaged and relevant untracked changes against base and callers. Check ownership, interfaces and standards with

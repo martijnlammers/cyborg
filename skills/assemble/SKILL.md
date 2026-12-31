@@ -49,6 +49,8 @@ limitation by silently changing requirements.
 
 ## Present proof and stop
 
+Keep chat updates brief; put detailed evidence in the proof file. Summarize
+requirements completed, test/review result, and commit hash or blocker.
 Write proof to `.workshop/<concept-folder>/proofs/<requirement-ids>.md`, for
 example `proofs/R01.md` or `proofs/R01-R02.md`. For each ID, link tests and
 code, compare expected and observed behaviour, and give exact commands with

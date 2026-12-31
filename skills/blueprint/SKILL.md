@@ -20,7 +20,8 @@ option menus and forms. Ask plainly only if a decision blocks a safe draft.
 
 ## Draft the blueprint
 
-Show the full draft in chat. Use a title and only these two sections:
+Keep discussion concise. For approval, show only the full draft and a one-line
+approval request; use a title and only these two sections:
 
 ```markdown
 # Git commit quality gates
