@@ -7,6 +7,8 @@ description: Turn a concept into blueprint.md with atomic requirements and Given
 
 Ask questions and request approval naturally in chat. Never use forms,
 interactive prompts or lists of options for the user to choose from.
+End every chat reply with a separate *Next: ...* line giving one natural
+hint for the current step. Keep it out of saved files.
 
 ## Understand the objective
 
@@ -24,8 +26,8 @@ Recommend a direction and explain trade-offs. Ask for clarification only if bloc
 
 ## Draft the blueprint
 
-Keep discussion concise. For approval, show only the full draft and a one-line
-approval request; use a title and only these two sections:
+Keep discussion concise. For approval, show the full draft and use the footer
+to request approval. Use a title and only these two sections:
 
 ```markdown
 # Git commit quality gates

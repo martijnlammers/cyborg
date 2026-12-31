@@ -20,6 +20,7 @@ npx skills update --source martijnlammers/workshop
 
 Use these in your agent's chat; invocation syntax may vary by agent.
 Questions and approvals happen in plain chat, without menus, forms or required keywords.
+Replies include a next-step hint. Brainstorm shows it until the concept is saved.
 
 ### Brainstorm
 

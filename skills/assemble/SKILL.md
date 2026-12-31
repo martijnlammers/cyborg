@@ -7,6 +7,8 @@ description: Deliver one atomic change from a blueprint using ATDD, independent 
 
 Ask questions and request approval naturally in chat. Never use forms,
 interactive prompts or lists of options for the user to choose from.
+End every chat reply with a separate *Next: ...* line giving one natural
+hint for the current step. Keep it out of saved files.
 
 Before implementing or revising code, find and apply the project's documented
 standards. If none are available, report that rather than inventing them.

@@ -7,6 +7,8 @@ description: Audit changes from Assemble with automatic fixes, or turn feedback 
 
 Ask questions and request approval naturally in chat. Never use forms,
 interactive prompts or lists of options for the user to choose from.
+End every chat reply with a separate *Next: ...* line giving one natural
+hint for the current step. Keep it out of saved files.
 
 ## Review loop
 
@@ -32,7 +34,7 @@ before committing revisions. A prior pass or checked box does not approve later 
 
 ## One audit
 
-Keep the chat response brief: verdict, blockers and next action. Put evidence
+Keep the chat response brief: verdict, blockers and next action in the footer. Put evidence
 and detailed findings in the review file.
 Clarify scope; never fix, commit, push or delegate. Before reading `proofs/<requirement-ids>.md`, derive scenario checks;
 test behaviour, edges and failures. Temporary checks suffice. Challenge test false positives; review staged,
