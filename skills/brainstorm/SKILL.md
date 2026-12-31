@@ -5,6 +5,10 @@ description: Explore ideas through natural conversation and honest critique. Use
 
 # Brainstorm
 
+Respond directly in chat. Include any question or approval request in the
+reply itself, then wait for the user's own words. Never use question tools,
+interactive prompts, forms or choice menus.
+
 ## Explore
 
 Keep replies short and conversational. Offer an observation, counterexample
@@ -54,5 +58,5 @@ version-control the counter with the concept.
 End every reply until saved with the relevant hint. Accept natural
 equivalents. Keep the footer out of the saved concept.
 
-- Exploring: *Say "capture this idea" to see a draft, then type `approve` to create `concept.md`.*
-- Drafting or revising: *Type `approve` to create `concept.md`.*
+- Exploring: *When you're ready, I can draft the concept.*
+- Drafting or revising: *I'll save this draft as `concept.md` once you approve it.*
