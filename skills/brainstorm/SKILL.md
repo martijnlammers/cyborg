@@ -8,13 +8,13 @@ description: Explore ideas through natural conversation and honest critique. Use
 ## Explore
 
 Refine the idea together in short, natural exchanges. Build on what the user
-says rather than repeating it. Point out the trade-off or assumption that matters
-most, without agreeing by default or trying to win an argument.
+says rather than repeating it. Challenge assumptions, highlight trade-offs or
+suggest a simpler way to reach the same goal when helpful. Don't agree by
+default or try to win an argument.
 
-Use precise domain terms when they clarify the idea. For example, light that
-fills shadows throughout a game scene may be ambient lighting. If the distinction
-matters, ask rather than guess. Rely only on the conversation and repository;
-state uncertainty rather than browsing.
+Express the user's intent in precise domain terms without adding assumptions.
+If different interpretations would change the concept, ask rather than guess.
+Rely only on the conversation and repository; state uncertainty rather than browsing.
 
 ## Capture
 
