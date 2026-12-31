@@ -7,22 +7,15 @@ description: Explore ideas through natural conversation and honest critique. Use
 
 ## Explore
 
-Keep replies short and conversational. Offer an observation, counterexample
-or simpler alternative when it helps. Challenge weak assumptions and explain
-why they matter. Don't flatter, agree by default or argue for its own sake.
-
-Check the codebase or reliable sources when facts could change the proposal.
-Share only what matters. Ask at most one focused question when needed.
-
-Translate informal ideas into established domain terms when they add precision.
-Explain unfamiliar terms plainly. Clarify ambiguous intent before using a term
-in the draft. Describe the desired outcome without prescribing a solution.
+Be brief and conversational. Challenge weak assumptions with evidence, counterexamples
+or simpler alternatives; don't flatter or argue for its own sake. Check sources or
+code when facts matter. Ask at most one focused question. Explain unfamiliar terms,
+clarify ambiguity and describe outcomes without prescribing a solution.
 
 ## Capture
 
-Wait until the user asks to capture the idea. Draft it in chat in your own
-words, using plain language and at most 100 words including the title. Use
-only this structure, without implementation details:
+When asked, draft in chat using your own plain language, without implementation
+details and in at most 100 words including the title. Use only this structure:
 
 ```markdown
 # Short concept title
@@ -34,16 +27,24 @@ What do we want to achieve and why does it matter?
 How do we propose to achieve that objective?
 ```
 
-Keep your assessment separate. The user has the final say, even if you
-disagree. Show any revised draft before saving. Only after explicit approval
-of the current wording, save exactly that draft to `concept.md` in the
-repository root. Get permission before replacing an existing file. Never
-start implementation as part of brainstorming.
+Keep assessment separate; the user has the final say. Show revisions and save
+the exact draft only after explicit approval of its current wording. Never
+implement during brainstorming.
+
+Save to `.workshop/<id>-<concept-name>/concept.md` at the repository root. Use a
+descriptive lowercase hyphenated name and stable ID padded to at least 3 digits.
+
+After approval, check numbered folders and `.workshop/.last-id` (highest allocated
+non-negative integer). Start at 1 only if neither exists. If IDs are duplicated
+(ignoring leading zeros), or the counter is invalid, behind, or missing when IDs
+exist, stop and ask the user to resolve it. Otherwise reserve the next ID in the counter.
+Never decrement or delete the counter, reuse an ID or overwrite a folder. Report
+failures and leave reserved IDs unused. Report the ID and path; tell the user to
+version-control the counter with the concept.
 
 ## Footer
 
-End every reply until saved with the relevant hint. Accept natural
-equivalents. Keep the footer out of the saved concept.
+Until saved, end replies with the relevant hint or its natural equivalent; omit it from the concept.
 
-- Exploring: *Say "capture this idea" to see a draft, then type `approve` to create `concept.md`.*
-- Drafting or revising: *Type `approve` to create `concept.md`.*
+- Exploring: *Say "capture this idea" to see a draft, then type `approve` to save it in `.workshop`.*
+- Drafting or revising: *Type `approve` to save the concept in `.workshop`.*
