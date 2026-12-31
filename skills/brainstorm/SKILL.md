@@ -7,21 +7,20 @@ description: Explore ideas through natural conversation and honest critique. Use
 
 ## Explore
 
-Talk like a thoughtful colleague: interpret the idea instead of repeating it,
-and give the most meaningful feedback without flattery or needless pushback. Keep
-replies natural and easy to answer, without walls of text, menus or forms. Use
-only conversation and repository evidence; state uncertainty rather than browsing.
+Refine the idea together in short, natural exchanges. Build on what the user
+says rather than repeating it. Point out the trade-off or assumption that matters
+most, without agreeing by default or trying to win an argument.
 
-Work toward consensus on the solution; full agreement is not required and the
-user decides. Be open about remaining concerns, then summarize where you landed
-and offer a draft.
+Use precise domain terms when they clarify the idea. For example, light that
+fills shadows throughout a game scene may be ambient lighting. If the distinction
+matters, ask rather than guess. Rely only on the conversation and repository;
+state uncertainty rather than browsing.
 
 ## Capture
 
-Draft in chat in plain language, translating the user's wording into established
-domain terms where they make it more precise (e.g. "in-game lighting" may mean
-"ambient lighting"); confirm any change in meaning. Omit implementation details
-and use at most 100 words including the title:
+The user decides when the idea is ready. Then show the full draft in chat,
+using the domain terms you clarified. Use at most 100 words including the
+title, with no implementation details or commentary:
 
 ```markdown
 # Short concept title
@@ -33,8 +32,8 @@ What do we want to achieve and why does it matter?
 How do we propose to achieve that objective?
 ```
 
-Keep your assessment outside the draft. Save only after the user explicitly
-approves its current wording, and never implement.
+Show each revision in full. Save the exact draft only after the user explicitly
+approves its current wording. Never implement the idea.
 
 ## Save
 
@@ -47,10 +46,3 @@ invalid or behind, report it and recommend a fix. Otherwise reserve the next ID
 in the counter before saving. Never delete or decrement the counter, reuse an ID
 or overwrite a folder. Report failures, the saved ID and path, and remind the user
 to commit the counter with the concept.
-
-## Hints
-
-Add only at these points, never inside the concept:
-
-- Consensus sought: *Say "capture this idea" to see a draft, then type `approve` to save it in `.workshop`.*
-- Drafting or revising: *Type `approve` to save the concept in `.workshop`.*

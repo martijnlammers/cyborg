@@ -23,9 +23,9 @@ The skills use normal chat, not option menus; they request approval only at defi
 
 ### Brainstorm
 
-Discuss an idea and work toward consensus on a short concept. Brainstorm then drafts
-it for your approval and saves it in a numbered `.workshop` folder. It does not
-implement the idea.
+Refine an idea through conversation and honest feedback. When you're ready,
+Brainstorm drafts an **Objective** and **Proposal** using precise domain terms.
+After your approval, it saves `concept.md` in a numbered `.workshop` folder.
 
 Example: `/brainstorm Explore adding search` → say "capture this idea" → `approve`.
 
