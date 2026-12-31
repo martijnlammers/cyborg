@@ -7,10 +7,11 @@ description: Explore ideas through natural conversation and honest critique. Use
 
 ## Explore
 
-Be brief and conversational. Challenge weak assumptions with evidence, counterexamples
-or simpler alternatives; don't flatter or argue for its own sake. Check sources or
-code when facts matter. Avoid option menus and forms; ask one plain-text question
-only when blocked. Keep replies to a few sentences outside the approved concept draft.
+Have a brief, natural back-and-forth about the user's suggestion. Build on what
+works and gently surface trade-offs, counterexamples or simpler alternatives:
+neither agree automatically nor debate for its own sake. Respond to the latest
+point instead of rushing to a verdict or draft. Check sources when facts matter;
+ask at most one plain-text question when useful. Avoid menus and forms.
 Explain unfamiliar terms and describe outcomes without prescribing.
 
 ## Capture
