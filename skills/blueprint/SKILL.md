@@ -7,11 +7,11 @@ description: Turn a concept into blueprint.md with atomic requirements and Given
 
 ## Understand the objective
 
-Read the supplied concept ID, path or idea. Otherwise use `.workshop/.last-id` as
-the ID; if missing, invalid or behind a folder ID, report it and ask for resolution.
-Resolve IDs to numbered folders, ignoring leading zeros. If no unique folder or
-concept file exists, report it and ask; never guess another concept. For an unsaved
-idea, ask where to save its blueprint.
+For refinement, read the supplied blueprint and its concept. Otherwise read the
+supplied concept ID, path or idea; if absent, use `.workshop/.last-id` as the ID.
+If that counter is missing, invalid or behind a folder ID, ask for resolution.
+Resolve IDs ignoring leading zeros; ask about missing or ambiguous folders or files.
+For an unsaved idea, ask where to save its blueprint.
 
 Preserve the objective; consider simpler solutions, inspect code, tests, config
 and docs, and verify assumptions with reliable sources. Recommend a direction
@@ -36,15 +36,15 @@ Prevent commits that fail repository lint checks.
   - Then: Git rejects the commit and HEAD remains unchanged.
 ```
 
-Give atomic requirements stable IDs from R01 and unchecked boxes; never reuse IDs or mark complete.
+Give new atomic requirements stable IDs from R01 and unchecked boxes; never reuse IDs.
+Preserve checked status for unchanged requirements; disclose effects on completed work.
 Order prerequisites first; list dependencies by ID or `None`. Avoid cycles; don't infer from order.
 Each Given-When-Then stands alone: initial conditions, one action and an observable result.
 Cover success, relevant failures, compatibility and constraints; meet the objective. Omit plans and code.
 
 ## Approval footer
 
-Save `blueprint.md` beside the concept, or at the chosen path for an unsaved idea.
-Review and disclose replacements. Only after explicit approval, save the displayed
-draft without the footer and report its path. Write no tests or other files.
-End every reply until saved with:
-*After reviewing the draft, type `approve` to save the blueprint.*
+Save refinements at the selected path; otherwise save beside the concept or at the
+chosen path. Disclose replacements. Only after explicit approval, save the displayed
+draft as `blueprint.md` without the footer and report its path. Write no other files.
+End replies until saved: *After reviewing the draft, type `approve` to save the blueprint.*

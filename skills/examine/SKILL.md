@@ -7,47 +7,44 @@ description: Audit changes from Assemble with automatic fixes, or turn feedback 
 
 ## Review loop
 
-Resume `review.md` for the same change. Before applying the three-round cap,
-compare rule, lint config and standards hashes. Approved policy changes restart
-at 1/3 even after a pass or round three; implementation fixes never reset it.
+Resolve IDs in `.workshop` ignoring leading zeros; ask about missing or ambiguous IDs or blueprints.
+Use the blueprint's `.workshop/<concept-folder>` for evidence; if outside it, ask which `.workshop` folder to use.
+Resume reviews in that folder, e.g. `reviews/R01.md` or `reviews/R01-R02.md`. Compare policy hashes:
+approved rule, lint config or standards changes restart the three-round cap at 1/3; fixes never reset it.
 
-1. Freeze edits. Give a fresh independent agent **One audit** in this worktree
-   with scope, IDs, evidence and round. If unavailable, mark incomplete.
-2. Report verdict, proof and blockers. Stop on review-only requests, stale
-   evidence, changed diffs, incomplete checks, a pass or round three.
-3. Automatically route mandatory findings only to [Assemble](../assemble/SKILL.md#address-feedback).
-   If Assemble is not installed, report the missing dependency and stop.
-   Escalate disputes, blockers or scope changes. After verified fixes, advance
-   the round and repeat. Never nest loops or approve commits.
+1. Freeze edits. Give a fresh independent agent **One audit** with scope, IDs, evidence and round in this worktree;
+   mark incomplete if unavailable. Report verdict, proof and blockers.
+2. Stop for review-only requests, stale evidence, changed diffs, incomplete checks or round three without a pass; on pass, complete.
+3. Automatically route mandatory findings only to [Assemble](../assemble/SKILL.md#address-feedback); stop if unavailable.
+   Escalate disputes, blockers or scope changes. After verified fixes, advance and repeat; never nest loops.
+
+## Complete a change
+
+After an independent pass, confirm code, tests, blueprint and diff match evidence and acceptance criteria; check off
+only selected requirements. Commit them with the reviewed change in one Conventional Commit naming IDs; respect hooks,
+verify and record its hash. Stop if unrelated work cannot be isolated. No user approval is needed. Return pass and hash
+to Assemble; never push, open a PR, implement the next change or amend a commit. For later feedback, identify the
+requirement and commit, asking if ambiguous. Route valid fixes to Assemble and independently review with fresh evidence
+before committing revisions. A prior pass or checked box does not approve later changes.
 
 ## One audit
 
-Clarify scope. Never fix, commit, push or delegate. Before reading Assemble proof,
-derive checks from each selected scenario. Test real behaviour, edge cases and
-failures. Temporary checks suffice. Challenge false positives in Assemble tests.
-Review staged, unstaged and relevant untracked code against the base and callers.
-Check ownership, interfaces and every applicable project standard and exemption.
-Find the project's documented standards; report when none are available.
-Challenge scope creep, needless abstractions, dependencies and permanent tests
-without lasting regression value. Discover and run the project's applicable
-acceptance tests and CI checks without fixes. Report unavailable checks as
-missing evidence.
+Clarify scope; never fix, commit, push or delegate. Before reading `proofs/<requirement-ids>.md`, derive scenario checks;
+test behaviour, edges and failures. Temporary checks suffice. Challenge test false positives; review staged,
+unstaged and relevant untracked changes against base and callers. Check ownership, interfaces and standards with
+exemptions; report missing standards. Challenge scope creep, needless abstractions, dependencies and tests without
+lasting value. Run applicable acceptance tests and CI; report unavailable checks.
 
-Write `# Examine review` to root `review.md`, replacing only an Examine report.
-Record round N/3, HEAD, file and policy hashes, per-ID actions, expected vs
-actual results, commands, exit codes and redacted proof. Recheck prior IDs.
-Separate existing failures. Cite location, basis, impact, evidence and remedy.
-Summarize verified/total requirements, gates, standards and findings.
-Return **incomplete** for missing evidence, **changes requested** for proven
-mandatory violations, else **pass**. Suggestions are optional.
+Write `# Examine review` to the change's file, replacing only its Examine report. Record blueprint, IDs, base, round N/3,
+HEAD, file and policy hashes, per-ID actions, expected/actual results, commands, exit codes and redacted proof. Recheck
+prior IDs; separate existing failures. Cite location, basis, impact, evidence and remedy; summarize verified/total requirements, gates, standards and findings.
+Return **incomplete** for missing evidence, **changes requested** for proven mandatory violations, else **pass**; suggestions are optional.
 
 ## Update policy
 
-`/examine <feedback>` skips review. Use examples to clarify intent and challenge
-overbroad rules. Refine existing policy. Propose scope, rule, exemptions and
-enforcement: linter first, then ast-grep with fixtures, else project standards.
-End each pending proposal with: *Type `approve` to apply the proposed rule.*
-Apply only the explicitly approved proposal. Use the project's standards and
-template for judgement; if none exist, propose a location and format for approval.
-Test valid and invalid cases; run rule tests and CI scans for automation.
-Report evidence, limits and violations. Never fix code, commit or edit `review.md`.
+Only for explicit policy changes; ordinary feedback needs fresh review. Clarify with examples, refine policy and challenge overbroad rules.
+Propose scope, rule, exemptions and enforcement: linter, then ast-grep with fixtures, else standards. End proposals: *Type `approve` to apply the proposed rule.*
+If ast-grep is needed but missing, ask permission before installing; if declined, discuss alternatives rather than silently weakening enforcement.
+Installation permission does not approve the rule; obtain separate approval before applying it.
+Apply only approved proposals; use project standards and templates or propose location and format for approval. Test valid/invalid cases,
+run rule tests and CI scans, and report evidence, limits and violations. Never fix code, commit or edit reviews in this mode.

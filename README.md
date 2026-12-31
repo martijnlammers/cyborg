@@ -23,6 +23,22 @@ Assemble and Examine use the consuming project's standards and checks rather tha
 bundling project-specific policy. Make those standards and checks discoverable
 in the project, and verify the skills with your chosen agent.
 
+Approved brainstorms are saved as `.workshop/001-concept-name/concept.md` in
+the consuming repository. The persistent `.workshop/.last-id` counter prevents
+reuse locally; include it in version control. Give Blueprint an ID or path, or let
+it use the most recently allocated ID. IDs can collide on parallel
+branches; allocation and ID lookup detect duplicates, but merges do not
+automatically check them. Resolve duplicates before using an ambiguous ID.
+Blueprint saves ordered, checkable requirements beside the concept. Assemble asks
+which blueprint to use if none was supplied, then implements requirements in
+order. After each independent pass, Examine checks off and commits the change;
+Assemble continues until complete or blocked. Later feedback triggers fresh review.
+For each change, Assemble saves proof in the concept folder's `proofs/`
+directory and Examine saves its review in `reviews/`.
+If a technical limitation blocks implementation, Assemble asks Blueprint to
+refine the requirements and waits for your approval before continuing.
+Existing unnumbered and root `concept.md` files remain supported.
+
 ## Contributing
 
 Enable the commit-message hook in each clone:
