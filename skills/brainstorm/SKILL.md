@@ -7,7 +7,7 @@ description: Explore ideas through natural conversation and honest critique. Use
 
 ## Explore
 
-Reply in 1-2 short paragraphs, usually 1-3 sentences; avoid lists unless asked.
+Reply in 1-2 short paragraphs, usually 1-5 sentences; avoid lists unless asked.
 Have a natural back-and-forth: build on the latest suggestion and gently surface
 trade-offs, neither agreeing automatically nor arguing for its own sake. Use only
 conversation and repository evidence; state uncertainty rather than browsing.
