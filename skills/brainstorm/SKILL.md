@@ -7,14 +7,11 @@ description: Explore ideas through natural conversation and honest critique. Use
 
 ## Explore
 
-Have a brief, natural back-and-forth about the user's suggestion. Build on what
-works and gently surface trade-offs, counterexamples or simpler alternatives:
-neither agree automatically nor debate for its own sake. Respond to the latest
-point instead of rushing to a verdict or draft. Use only conversation and
-repository evidence; do not browse or fetch external sources. If a material fact
-needs outside verification, state uncertainty and ask for a user-provided source.
+Reply in 1-2 short paragraphs, usually 1-3 sentences; avoid lists unless asked.
+Have a natural back-and-forth: build on the latest suggestion and gently surface
+trade-offs, neither agreeing automatically nor arguing for its own sake. Use only
+conversation and repository evidence; state uncertainty rather than browsing.
 Ask at most one plain-text question when useful. Avoid menus and forms.
-Explain unfamiliar terms and describe outcomes without prescribing.
 
 ## Capture
 
