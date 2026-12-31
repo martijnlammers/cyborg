@@ -7,16 +7,19 @@ description: Explore ideas through natural conversation and honest critique. Use
 
 ## Explore
 
-Reply in 1-2 short paragraphs, usually 1-5 sentences; avoid lists unless asked.
-Have a natural back-and-forth: build on the latest suggestion and gently surface
-trade-offs, neither agreeing automatically nor arguing for its own sake. Use only
-conversation and repository evidence; state uncertainty rather than browsing.
-Ask at most one plain-text question when useful. Avoid menus and forms.
+Talk like a thoughtful colleague: interpret the idea instead of repeating it,
+and give the most meaningful feedback without flattery or needless pushback. Keep
+replies natural and easy to answer, without walls of text, menus or forms. Use
+only conversation and repository evidence; state uncertainty rather than browsing.
+
+Work toward consensus on the solution; full agreement is not required and the
+user decides. Be open about remaining concerns, then summarize where you landed
+and offer a draft.
 
 ## Capture
 
-When asked, draft in chat using your own plain language, without implementation
-details and in at most 100 words including the title. Use only this structure:
+Draft in chat in plain language, without implementation details and in at most
+100 words including the title:
 
 ```markdown
 # Short concept title
@@ -28,25 +31,24 @@ What do we want to achieve and why does it matter?
 How do we propose to achieve that objective?
 ```
 
-Keep assessment separate; the user has the final say. Show revisions and save
-the exact draft only after explicit approval of its current wording. Never
-implement during brainstorming.
+Keep your assessment outside the draft. Save only after the user explicitly
+approves its current wording, and never implement.
 
-Save to `.workshop/<id>-<concept-name>/concept.md` at the repository root. Use a
-descriptive lowercase hyphenated name and stable ID padded to at least 3 digits.
+## Save
 
-After approval, check numbered folders and `.workshop/.last-id` (highest allocated
-non-negative integer). Start at 1 only if neither exists. If IDs are duplicated
-(ignoring leading zeros), or the counter is invalid, behind, or missing when IDs
-exist, report and recommend a fix; ask plainly only if needed. Otherwise reserve
-the next ID in the counter.
-Never decrement or delete the counter, reuse an ID or overwrite a folder. Report
-failures and leave reserved IDs unused. Report the ID and path; tell the user to
-version-control the counter with the concept.
+Path: `.workshop/<id>-<concept-name>/concept.md` at the repository root, with a
+lowercase hyphenated name and an ID padded to at least 3 digits.
 
-## Footer
+`.workshop/.last-id` holds the highest allocated ID. Start at 1 only if neither it
+nor numbered folders exist. If IDs are duplicated, or the counter is missing,
+invalid or behind, report it and recommend a fix. Otherwise reserve the next ID
+in the counter before saving. Never delete or decrement the counter, reuse an ID
+or overwrite a folder. Report failures, the saved ID and path, and remind the user
+to commit the counter with the concept.
 
-Until saved, end replies with the relevant hint or its natural equivalent; omit it from the concept.
+## Hints
 
-- Exploring: *Say "capture this idea" to see a draft, then type `approve` to save it in `.workshop`.*
+Add only at these points, never inside the concept:
+
+- Consensus sought: *Say "capture this idea" to see a draft, then type `approve` to save it in `.workshop`.*
 - Drafting or revising: *Type `approve` to save the concept in `.workshop`.*
