@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+
+import re
+import sys
+from pathlib import Path
+
+
+def main() -> None:
+    _, message_path = sys.argv
+    with Path(message_path).open(encoding="utf-8", errors="surrogateescape") as message:
+        line: str = message.readline()
+    subject: str = line.rstrip("\r\n")
+    validate_subject(subject)
+
+
+def validate_subject(subject: str) -> None:
+    commit_types: str = "build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test"
+    subject_pattern: re.Pattern[str] = re.compile(rf"(?:{commit_types})(?:\([^()\s]+\))?!?: \S.*")
+    if not subject_pattern.fullmatch(subject):
+        allowed_types: str = commit_types.replace("|", ", ")
+        raise SystemExit(
+            "Expected type(scope)!: description (scope and ! are optional).\n"
+            f"Allowed types: {allowed_types}\n"
+            "Example: fix(parser): handle empty input"
+        )
+
+
+if __name__ == "__main__":
+    main()
