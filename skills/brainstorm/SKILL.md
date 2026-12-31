@@ -18,8 +18,10 @@ and offer a draft.
 
 ## Capture
 
-Draft in chat in plain language, without implementation details and in at most
-100 words including the title:
+Draft in chat in plain language, translating the user's wording into established
+domain terms where they make it more precise (e.g. "in-game lighting" may mean
+"ambient lighting"); confirm any change in meaning. Omit implementation details
+and use at most 100 words including the title:
 
 ```markdown
 # Short concept title
