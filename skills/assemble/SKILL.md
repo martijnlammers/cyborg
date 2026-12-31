@@ -10,18 +10,14 @@ standards. If none are available, report that rather than inventing them.
 
 ## Resume or select one change
 
-Ask the user which blueprint to implement unless they supplied its ID or path.
-For a numeric concept ID, find its numbered folder in `.workshop`, treating
-leading zeros as equivalent, and read the blueprint there. If the ID or
-blueprint is missing, or the ID matches multiple folders, report the problem
-and ask the user to resolve it. Use the blueprint's `.workshop/<concept-folder>`
-for evidence; if it is outside such a folder, ask the user which `.workshop`
-folder to use and pass that path to Examine. Match staged, unstaged and relevant untracked
-work to requirement IDs using code and acceptance tests. Preserve unrelated
-work. Clarify ambiguous scope or missing feedback sources. If work awaits review,
-address feedback or wait for it. Otherwise compare scenarios with actual test
-results. Count only proven outcomes. Select the first unchecked requirement
-whose dependencies are complete, grouping only inseparable requirements.
+Use the supplied ID/path or default to `.workshop/.last-id`. Resolve numeric IDs
+to folders, ignoring leading zeros. Report missing/ambiguous IDs or blueprints
+with a suggested fix, not a choice menu. Store evidence in that concept folder;
+if absent, report the missing location. Map existing changes to requirements,
+preserve unrelated work, and proceed on stated assumptions when safe. If blocked,
+explain why and ask one plain-text question. Resume pending review feedback first;
+otherwise verify scenarios and select the first unchecked requirement with completed
+dependencies, grouping only inseparable requirements.
 If none remain available, report completion or blockers.
 
 ## Address feedback
@@ -36,7 +32,7 @@ disputes, explain the evidence and refer new requirements to `/blueprint`.
 If a technical limitation blocks implementation, stop and invoke
 [Blueprint](../blueprint/SKILL.md) with the selected blueprint, affected
 requirements and evidence. If Blueprint is unavailable, report the blocker.
-Wait for the user's approval of the refinement; then reload the blueprint,
+Wait for the user's plain-text approval of the refinement; then reload the blueprint,
 reassess the work and rerun verification and review. Do not work around the
 limitation by silently changing requirements.
 

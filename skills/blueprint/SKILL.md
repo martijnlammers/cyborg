@@ -9,13 +9,14 @@ description: Turn a concept into blueprint.md with atomic requirements and Given
 
 For refinement, read the supplied blueprint and its concept. Otherwise read the
 supplied concept ID, path or idea; if absent, use `.workshop/.last-id` as the ID.
-If that counter is missing, invalid or behind a folder ID, ask for resolution.
-Resolve IDs ignoring leading zeros; ask about missing or ambiguous folders or files.
-For an unsaved idea, ask where to save its blueprint.
+If that counter is missing, invalid or behind a folder ID, report it and recommend
+a fix. Resolve IDs ignoring leading zeros; report missing/ambiguous folders or
+files instead of presenting choices. For unsaved ideas, use the numbered concept
+folder, or report that no concept folder exists.
 
 Preserve the objective; consider simpler solutions, inspect code, tests, config
-and docs, and verify assumptions with reliable sources. Recommend a direction
-and trade-offs; ask only about decisions that change outcomes.
+and docs, and verify assumptions. Recommend a direction and trade-offs; avoid
+option menus and forms. Ask plainly only if a decision blocks a safe draft.
 
 ## Draft the blueprint
 

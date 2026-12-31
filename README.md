@@ -19,6 +19,7 @@ npx skills update --source martijnlammers/workshop
 ## Skills
 
 Use these in your agent's chat; invocation syntax may vary by agent.
+The skills use normal chat, not option menus; they request approval only at defined gates.
 
 ### Brainstorm
 

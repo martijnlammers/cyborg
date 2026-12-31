@@ -7,8 +7,8 @@ description: Audit changes from Assemble with automatic fixes, or turn feedback 
 
 ## Review loop
 
-Resolve IDs in `.workshop` ignoring leading zeros; ask about missing or ambiguous IDs or blueprints.
-Use the blueprint's `.workshop/<concept-folder>` for evidence; if outside it, ask which `.workshop` folder to use.
+Resolve IDs in `.workshop` ignoring leading zeros; report missing or ambiguous IDs or blueprints with a suggested fix.
+Use the blueprint's `.workshop/<concept-folder>` for evidence; if outside it, report the missing evidence location.
 Resume reviews in that folder, e.g. `reviews/R01.md` or `reviews/R01-R02.md`. Compare policy hashes:
 approved rule, lint config or standards changes restart the three-round cap at 1/3; fixes never reset it.
 
@@ -42,7 +42,8 @@ Return **incomplete** for missing evidence, **changes requested** for proven man
 
 ## Update policy
 
-Only for explicit policy changes; ordinary feedback needs fresh review. Clarify with examples, refine policy and challenge overbroad rules.
+Only for explicit policy changes; ordinary feedback needs fresh review. Avoid option menus/forms: recommend a rule and explain trade-offs.
+Clarify with examples, refine policy and challenge overbroad rules.
 Propose scope, rule, exemptions and enforcement: linter, then ast-grep with fixtures, else standards. End proposals: *Type `approve` to apply the proposed rule.*
 If ast-grep is needed but missing, ask permission before installing; if declined, discuss alternatives rather than silently weakening enforcement.
 Installation permission does not approve the rule; obtain separate approval before applying it.

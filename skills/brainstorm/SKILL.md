@@ -9,8 +9,8 @@ description: Explore ideas through natural conversation and honest critique. Use
 
 Be brief and conversational. Challenge weak assumptions with evidence, counterexamples
 or simpler alternatives; don't flatter or argue for its own sake. Check sources or
-code when facts matter. Ask at most one focused question. Explain unfamiliar terms,
-clarify ambiguity and describe outcomes without prescribing a solution.
+code when facts matter. Avoid option menus and forms; ask one plain-text question
+only when blocked. Explain unfamiliar terms and describe outcomes without prescribing.
 
 ## Capture
 
@@ -37,7 +37,8 @@ descriptive lowercase hyphenated name and stable ID padded to at least 3 digits.
 After approval, check numbered folders and `.workshop/.last-id` (highest allocated
 non-negative integer). Start at 1 only if neither exists. If IDs are duplicated
 (ignoring leading zeros), or the counter is invalid, behind, or missing when IDs
-exist, stop and ask the user to resolve it. Otherwise reserve the next ID in the counter.
+exist, report and recommend a fix; ask plainly only if needed. Otherwise reserve
+the next ID in the counter.
 Never decrement or delete the counter, reuse an ID or overwrite a folder. Report
 failures and leave reserved IDs unused. Report the ID and path; tell the user to
 version-control the counter with the concept.
