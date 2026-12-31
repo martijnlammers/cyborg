@@ -24,9 +24,10 @@ in the draft. Describe the desired outcome without prescribing a solution.
 
 ## Capture
 
-Wait until the user asks to capture the idea. Draft it in chat in your own
-words, using plain language and at most 100 words including the title. Use
-only this structure, without implementation details:
+Ask whether the user wants to capture the idea as a draft. Once they agree
+or ask directly, show the draft in chat only. Permission to draft is not
+permission to save. Use your own plain language, at most 100 words including
+the title, and only this structure, without implementation details:
 
 ```markdown
 # Short concept title
@@ -45,7 +46,7 @@ of the current wording, save exactly that draft to
 start implementation as part of brainstorming.
 
 Use a descriptive lowercase hyphenated name and stable ID padded to at least 3 digits.
-After approval, check numbered folders and `.workshop/.last-id` (highest allocated
+After draft acceptance, check numbered folders and `.workshop/.last-id` (highest allocated
 non-negative integer). Start at 1 only if neither exists. If IDs are duplicated
 (ignoring leading zeros), or the counter is invalid, behind, or missing when IDs
 exist, stop and ask the user to resolve it. Otherwise reserve the next ID in the counter.
@@ -58,5 +59,5 @@ version-control the counter with the concept.
 End every reply until saved with the relevant hint. Accept natural
 equivalents. Keep the footer out of the saved concept.
 
-- Exploring: *When you're ready, I can draft the concept.*
-- Drafting or revising: *I'll save this draft as `concept.md` once you approve it.*
+- Exploring: *Would you like me to capture this idea as a draft?*
+- Drafting or revising: *Do you approve this draft for saving as `concept.md`?*
