@@ -5,6 +5,19 @@ description: Assess how approved Workshop milestones fit the existing codebase b
 
 # Workshop Architect
 
+**Default: standalone.** Reply directly to the user or calling specialist
+without manager labels. Skip the next paragraph unless Workshop Manager
+explicitly delegated this assignment in the current turn.
+
+On a [managed handoff](../workshop/SKILL.md#managed-handoff), return the
+design question, exact draft awaiting approval, blocker or saved decision
+IDs and revision as **Architect → Workshop Manager** and stop. Report plan
+conflicts and recovery results there instead of to Refine or Unblock.
+For `recover_architecture`, reassess only the candidate. After a successful
+assessment, even if unchanged, record `workshop recover architecture
+<candidate_revisions.architecture> --reason "<result>"` using fresh status.
+Return to the manager's guarded next decision in the same turn.
+
 ## Inspect the system
 
 Use the supplied slug or plan path to locate `.workshop/<slug>/`. Read
@@ -47,9 +60,12 @@ return it to [Refine](../workshop-refine/SKILL.md) before drafting.
 For an initiative with `state.json`, check `workshop status` for the
 correct slug and approved milestones. For a new document use
 `workshop template architecture --count <N>`. Include a decision ID even when
-keeping the existing design. After saving, show the user the
-`workshop approve architecture <revision>` command using the current
-architecture revision from status. Only the human records approval.
+keeping the existing design. Before displaying each draft, send its exact
+UTF-8 Markdown on stdin to `workshop preview architecture`. Keep the returned
+`approval` fingerprint in conversation. After explicit approval, save only via
+`workshop publish architecture --approval <fingerprint>` with identical stdin.
+Never write drafts to disk or bypass errors. If content or context changes,
+preview and show the draft again for fresh approval.
 During recovery use only the candidate directory from status instead.
 
 Show the complete `architecture.md` draft in chat:

@@ -5,6 +5,17 @@ description: Coordinate recovery when a Workshop implementation cannot proceed u
 
 # Workshop Unblock
 
+**Default: standalone.** Direct `/workshop-unblock` coordinates recovery
+itself. Ignore all manager instructions below unless Workshop Manager
+explicitly delegated this assignment in the current turn. A CLI-managed
+blocker does not imply a manager handoff.
+
+On a [managed handoff](../workshop/SKILL.md#managed-handoff), return the
+blocker, attempt, candidate path and required specialist work to Workshop
+Manager instead of invoking specialists below. Reuse an open attempt.
+Return the review requirement, recorded recovery outcome or escalation to
+the manager; never resume Implement yourself.
+
 Coordinate one recovery loop. Do not implement changes yourself. Start from
 Implement's blocked milestone, task IDs, failed action, expected and actual
 results, partial work and remaining checks. For a direct invocation, use the
@@ -16,13 +27,23 @@ is unclear, ask one focused question in chat rather than guessing.
 If `state.json` exists, use the CLI instead of the manual file, counter
 and live amendment steps below. Confirm `workshop status` identifies the
 blocked task. Use `workshop recover begin --reason "<redacted rationale>"`
-before each attempt. Give Refine, Architect, Tasks and Review Specs only
+once per new attempt. For a manager delegation add `--managed` to `begin`
+so the CLI tracks candidate handoffs. In that mode report **Unblock →
+Workshop Manager** with the open attempt. End only the Unblock role.
+In the same turn the manager must now run `workshop next --since
+<pre-handoff-progress>` and coordinate the returned action.
+On return with a candidate verdict, verify the attempt and revision
+before recording it.
+Give Refine, Architect, Tasks and Review Specs only
 the candidate directory from status as the specification root. Preserve
 existing task and milestone identities, completed work and original intent.
 
+For managed `reject_candidate` record rejection with the CLI reason.
+For `promote_candidate` confirm the recorded Ready revision in history.
 After an independent Ready verdict run `workshop recover pass <candidate-revision>
---reason "<review findings>"` with the exact reviewed revision. Resume
-Implement at the new baseline only on success. Record rejected or interrupted
+--reason "<review findings>"` with the exact reviewed revision. Return
+the outcome to the manager if managed; only standalone recovery resumes
+Implement at the new baseline on success. Record rejected or interrupted
 attempts with `workshop recover reject` or `workshop recover interrupt` and
 `--reason`. Escalate incomplete reviews, exhausted budgets and unsupported
 changes. Never edit live specs, counters or histories to bypass the CLI.
@@ -61,6 +82,9 @@ Keep the intent, explicit constraints and strength of proof unchanged. Never
 bypass policy or authorization, discard partial work, silently invalidate
 completed tasks or retry a failed approach without new evidence. If no
 viable alternative exists, escalate immediately.
+
+In managed mode return each required handoff below to Workshop Manager
+with the relevant inputs. Only standalone Unblock invokes skills.
 
 1. Invoke [Refine](../workshop-refine/SKILL.md) in recovery mode with the
    active record and evidence. Amend only the affected milestones and their
