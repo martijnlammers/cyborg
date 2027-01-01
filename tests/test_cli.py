@@ -128,6 +128,16 @@ class WorkshopTest(unittest.TestCase):
         self.cli(*publish, stdin=content, code=2)
         self.assertEqual(self.specification_snapshot(), before)
 
+    def test_publish_ignored_initiative(self):
+        with (self.repo / ".git/info/exclude").open("a") as exclude:
+            exclude.write("\n.workshop/\n")
+        intent = self.intent.read_text()
+        self.publish("intent", intent, "--title", "Export", "--base", "main")
+        folder = self.repo / ".workshop/export"
+        self.assertEqual((folder / "intent.md").read_text(), intent)
+        self.git("check-ignore", "--quiet", ".workshop/export/state.json")
+        self.assertEqual(self.cli("next")["initiative"], "export")
+
     def test_rejected_intent_leaves_base_untouched(self):
         args = ("intent", "--title", "Export")
         intent = self.intent.read_text()

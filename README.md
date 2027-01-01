@@ -319,6 +319,10 @@ etc. to the slug in both places. Stay on this branch for all milestones.
 Implement checks it before editing. Discover does not commit or push;
 uncommitted files are not isolated by switching branches.
 
+You can ignore `.workshop/` in Git to keep initiative files local. Workshop
+can resume them in the same checkout, but a fresh clone will not include
+ignored files that were never committed.
+
 ### Workshop Refine
 
 Use `/workshop-refine` with an intent path or slug to discuss how to deliver

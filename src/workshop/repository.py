@@ -238,13 +238,6 @@ class Repository:
             index += 1
         git("check-ref-format", "--branch", branch)
         paths = [f".workshop/{slug}/{name}" for name in ("intent.md", "state.json")]
-        for path in paths:
-            ignored = subprocess.run(
-                ["git", "check-ignore", "--quiet", "--", path],
-                check=False,
-                cwd=self.root,
-            )
-            require(ignored.returncode == 1, f"Check Git ignore rules for {path}")
         revision = digest(intent.encode())
         if not manual:
             token = fingerprint(["intent", self.branch, head, branch, title, revision])
