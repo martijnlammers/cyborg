@@ -76,6 +76,12 @@ result such as `ansible.windows.win_ping` returning `pong` for the intended
 host from the controller. If the user also requires installing software,
 `pong` alone does not demonstrate that capability.
 
+Challenge unnecessary scope, splits and duplicate or expensive checks.
+Block on efficiency grounds only when you can identify the unnecessary
+work and show how to remove or combine it without losing coverage,
+weakening evidence or skipping mandatory checks. Treat uncertain savings
+as suggestions, not blockers.
+
 ## Report readiness
 
 Lead with one verdict:
