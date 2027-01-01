@@ -1,5 +1,8 @@
 """State transitions for one branch-bound initiative."""
 
+import json
+from itertools import pairwise
+
 from . import checks
 from .repository import encode, fingerprint, git, now, read, require, safe
 from .specs import (
@@ -13,6 +16,57 @@ from .specs import (
 )
 
 LIMIT = 5
+PLANNERS = {
+    "intent": "workshop-discover",
+    "milestones": "workshop-refine",
+    "architecture": "workshop-architect",
+    "tasks": "workshop-tasks",
+}
+FOLLOWING = {stage: PLANNERS[next_stage] for stage, next_stage in pairwise(STAGES)}
+FOLLOWING["tasks"] = "workshop-review-specs"
+RECOVERY_STAGES = dict(pairwise((*STAGES[1:], "review")))
+
+
+def decision(slug, phase, specialist, action, human, reason, **context):
+    return {
+        "initiative": slug,
+        "phase": phase,
+        "specialist": specialist,
+        "action": action,
+        "requires_human_input": human,
+        "reason": reason,
+        **context,
+    }
+
+
+def unique_task_documents(pairs):
+    documents_by_number = dict(pairs)
+    require(len(documents_by_number) == len(pairs), "Duplicate milestone in task input")
+    return documents_by_number
+
+
+def workflow_status(repo, *, feedback=False):
+    if (
+        repo.branch
+        and not repo.branch.startswith("workshop/")
+        and not any(repo.records())
+        and not any(repo.folder.glob("*/intent.md"))
+    ):
+        return {
+            "slug": None,
+            "branch": repo.branch,
+            "next": "discover",
+            "decision": decision(
+                None,
+                "specification",
+                PLANNERS["intent"],
+                "discover",
+                True,
+                "No initiative exists in this checkout.",
+                after_approval=FOLLOWING["intent"],
+            ),
+        }
+    return Workflow(repo).status(feedback=feedback)
 
 
 class Workflow:
@@ -41,7 +95,15 @@ class Workflow:
         entry = {"time": now(), "event": event, **details}
         self.state["events"].append(entry)
         self.writes[self.record] = encode(self.state)
-        self.repo.write(self.writes)
+        expected = None
+        if event == "approved" and details["stage"] != "policy":
+            expected = {
+                self.folder / name: text for name, text in self.specs.docs.items()
+            }
+            expected[self.record] = self.before
+            for path in self.writes:
+                expected.setdefault(path, None)
+        self.repo.write(self.writes, expected=expected)
         return entry
 
     def append(self, path, text):
@@ -59,7 +121,7 @@ class Workflow:
             self.state.get("policy") == self.policy, "Current policy approval required"
         )
 
-    def status(self):
+    def status(self, *, feedback=False):
         state = self.state
         info = {
             "slug": state["slug"],
@@ -67,6 +129,7 @@ class Workflow:
             "policy": self.policy,
             "revisions": self.specs.revisions,
             "completed": state["completed"],
+            "authorized_milestone": state.get("authorized_milestone"),
             "rounds": state["rounds"],
             "active": None,
         }
@@ -82,47 +145,250 @@ class Workflow:
                 }
                 for n in self.specs.plan
             }
+        current = self.route(info, feedback=feedback)
+        if current["specialist"] and not current["requires_human_input"]:
+            # Run IDs and timestamps change even when identical evidence is retried.
+            verification = (self.active or {}).get("verification", {})
+            current["progress"] = fingerprint(
+                [
+                    current,
+                    self.specs.revisions,
+                    info.get("candidate_revision"),
+                    info.get("blocker"),
+                    state["rounds"],
+                    verification.get("revision"),
+                ]
+            )
+        info["decision"] = current
+        return info
+
+    def route(self, info, *, feedback=False):
+        state = self.state
+        active = self.active
+        phase = "specification"
+        context = {}
+        if active:
+            phase = "quality" if active["mode"] == "policy" else "implementation"
+            context.update(milestone=active["milestone"], tasks=active["tasks"])
+
+        def choose(action, specialist, human, reason, label=None):
+            info["next"] = label or action.replace("_", " ")
+            return decision(
+                state["slug"], phase, specialist, action, human, reason, **context
+            )
+
+        if self.pending:
+            stage = self.pending
+            info["problem"] = self.specs.problem
+            if active or state["completed"]:
+                return choose(
+                    "blocked",
+                    None,
+                    True,
+                    "Restore the approved specifications before continuing.",
+                )
+            if stage not in self.specs.revisions:
+                missing = f"{stage}.md" not in self.specs.docs
+                if stage == "tasks":
+                    actual = {p for p in self.specs.docs if p.endswith("/tasks.md")}
+                    missing = actual < {task_path(n) for n in self.specs.plan}
+                if not missing:
+                    return choose("blocked", None, True, self.specs.problem)
+                context["after_approval"] = FOLLOWING[stage]
+                return choose(
+                    f"define_{stage}",
+                    PLANNERS[stage],
+                    True,
+                    f"Missing {stage} specification.",
+                )
+            context["after_approval"] = FOLLOWING[stage]
+            return choose(
+                f"approve_{stage}",
+                PLANNERS[stage],
+                True,
+                f"Current {stage} revision needs approval.",
+            )
+        if state.get("ready") != self.specs.validate():
+            for event in reversed(state["events"]):
+                if event["event"] == "approved" and event["stage"] != "policy":
+                    break
+                if (
+                    event["event"] == "spec-review"
+                    and event["revision"] == self.specs.validate()
+                ):
+                    if event["verdict"] != "ready":
+                        return choose("blocked", None, True, event["reason"])
+                    break
+            return choose(
+                "spec_review",
+                "workshop-review-specs",
+                False,
+                "Current specifications require review.",
+                "spec-review",
+            )
+        if state.get("policy") != self.policy:
+            if active:
+                return choose("blocked", None, True, "Policy changed during execution.")
+            phase = "quality"
+            return choose(
+                "approve_policy",
+                "workshop-quality-assurance",
+                True,
+                "Current policy needs approval.",
+            )
+        if state.get("blocked"):
+            info["blocker"] = state["blockers"][state["blocked"]]
         if state.get("candidate"):
-            folder = self.folder / state["candidate"]["path"]
+            candidate = state["candidate"]
+            folder = self.folder / candidate["path"]
             spec = Specs(documents(folder), state["completed"])
             info.update(
                 candidate=str(folder),
                 candidate_revision=spec.revisions.get("tasks"),
+                candidate_revisions=spec.revisions,
                 problem=spec.problem,
-                next="recover pass/reject",
             )
-        elif state.get("blocked"):
-            blocker = state["blockers"][state["blocked"]]
-            info.update(
-                blocker=blocker,
-                next="recover begin" if blocker["attempts"] < LIMIT else "escalate",
+            stage = candidate.get("stage")
+            info["candidate_stage"] = stage
+            if stage in RECOVERY_STAGES:
+                return choose(
+                    f"recover_{stage}",
+                    PLANNERS[stage],
+                    False,
+                    f"Reassess candidate {stage} for the recorded blocker.",
+                )
+            if stage == "pass":
+                if spec.problem or info["candidate_revision"] != candidate["reviewed"]:
+                    return choose(
+                        "blocked",
+                        None,
+                        True,
+                        "Reviewed candidate changed; interrupt this attempt.",
+                    )
+                return choose(
+                    "promote_candidate",
+                    "workshop-unblock",
+                    False,
+                    "Promote the reviewed candidate.",
+                )
+            if spec.problem or info["candidate_revision"] == candidate["base"]:
+                if stage == "review":
+                    return choose(
+                        "reject_candidate",
+                        "workshop-unblock",
+                        False,
+                        spec.problem or "No candidate change to review.",
+                    )
+                return choose(
+                    "revise_candidate",
+                    "workshop-unblock",
+                    False,
+                    spec.problem or "Recovery candidate has not changed.",
+                )
+            return choose(
+                "review_candidate",
+                "workshop-review-specs",
+                False,
+                "Review the revised candidate before promotion.",
+                "recover ready/reject" if stage else "recover pass/reject",
             )
-        elif self.pending:
-            info.update(next=f"approve {self.pending}", problem=self.specs.problem)
-        elif state.get("ready") != self.specs.validate():
-            info["next"] = "spec-review"
-        elif state.get("policy") != self.policy:
-            info["next"] = "approve policy"
-        elif self.active:
-            active = self.active
+        if state.get("blocked"):
+            blocker = info["blocker"]
+            if blocker["attempts"] >= LIMIT:
+                return choose("escalate", None, True, "Recovery budget exhausted.")
+            return choose("recover_begin", "workshop-unblock", False, blocker["reason"])
+        if active:
+            reviewer = "workshop-review-implementation"
             if active.get("open"):
-                info["next"] = "review verdict"
-            elif active.get("halt") or state["rounds"].get(active["key"], 0) >= LIMIT:
-                info["next"] = "escalate"
-            elif not active.get("baseline"):
-                info["next"] = "baseline"
-            elif active.get("verification") and (
-                active["verification"]["passed"] or active["mode"] == "policy"
+                if not self.fresh():
+                    return choose(
+                        "review_interrupt", reviewer, False, "Review inputs changed."
+                    )
+                return choose(
+                    "review_verdict", reviewer, False, "Review round is open."
+                )
+            if state["rounds"].get(active["key"], 0) >= LIMIT:
+                return choose("escalate", None, True, "Review budget exhausted.")
+            if active.get("halt"):
+                return choose(
+                    "escalate",
+                    None,
+                    True,
+                    active.get("findings") or "Review budget exhausted.",
+                )
+            worker = "workshop-implement"
+            if active["mode"] == "policy" and not active.get("findings"):
+                worker = "workshop-quality-assurance"
+            if not active.get("baseline"):
+                return choose(
+                    "baseline", worker, False, "Capture results before editing."
+                )
+            if (
+                active.get("verification")
+                and (active["verification"]["passed"] or active["mode"] == "policy")
+                and self.fresh()
             ):
-                info["next"] = "review begin" if self.fresh() else "verify"
-            else:
-                info["next"] = "verify"
-        elif state.get("policy_pending"):
-            info["next"] = "policy-review"
-        else:
-            task = self.specs.next_task()
-            info.update(task=task, next="start" if task else "all tasks checked")
-        return info
+                return choose(
+                    "review_begin", reviewer, False, "Current evidence is available."
+                )
+            return choose(
+                "verify",
+                worker,
+                False,
+                active.get("findings") or "Current verification required.",
+            )
+        if state.get("policy_pending"):
+            phase = "quality"
+            return choose(
+                "policy_review",
+                "workshop-quality-assurance",
+                True,
+                "Select the completed milestone to recheck.",
+                "policy-review",
+            )
+        authorized = state.get("authorized_milestone")
+        if feedback and not authorized and state["completed"]:
+            phase = "quality"
+            return choose(
+                "discuss_feedback",
+                "workshop-quality-assurance",
+                True,
+                "Discuss feedback and agree on a policy for completed work.",
+            )
+        phase = "implementation"
+        task = self.specs.next_task(authorized)
+        info["task"] = task
+        if not task:
+            if authorized:
+                return choose(
+                    "blocked",
+                    None,
+                    True,
+                    "No eligible task in the authorized milestone.",
+                )
+            return choose(
+                "complete", None, False, "All tasks checked.", "all tasks checked"
+            )
+        context.update(milestone=milestone(task), tasks=[task])
+        if state["rounds"].get(task, 0) >= LIMIT:
+            return choose("escalate", None, True, "Review budget exhausted.")
+        if authorized:
+            if not checks.registered(self.repo):
+                return choose(
+                    "blocked",
+                    None,
+                    True,
+                    "Register trusted repository checks before starting.",
+                )
+            return choose(
+                "start", "workshop-implement", False, "Milestone execution authorized."
+            )
+        return choose(
+            "authorize",
+            "workshop-implement",
+            True,
+            "Authorize implementation of the selected milestone.",
+        )
 
     def resume(self, reason):
         active = self.active
@@ -132,6 +398,45 @@ class Workflow:
         self.ready()
         active.pop("halt")
         return self.save("resumed", reason=reason, key=active["key"])
+
+    def submit(self, stage, content, approval):
+        require(
+            not self.active and not self.state["completed"],
+            "Use recovery for an initiative with active or completed work",
+        )
+        upstream = STAGES[: STAGES.index(stage)]
+        require(self.pending not in upstream, f"Resolve {self.pending} first")
+        if stage == "tasks":
+            tasks = json.loads(content, object_pairs_hook=unique_task_documents)
+            require(
+                isinstance(tasks, dict)
+                and tasks.keys() == self.specs.plan.keys()
+                and all(isinstance(text, str) for text in tasks.values()),
+                "Supply all milestone task documents as a JSON object keyed by milestone number",
+            )
+            updates = {task_path(n): text for n, text in tasks.items()}
+        else:
+            updates = {stage + ".md": content}
+        proposed = Specs(self.specs.docs | updates, self.state["completed"])
+        require(stage in proposed.revisions, proposed.problem)
+        revision = proposed.revisions[stage]
+        token = fingerprint([stage, self.before, self.specs.docs, self.policy, updates])
+        if approval is None:
+            return {"approval": token, "revision": revision, "files": sorted(updates)}
+        require(
+            approval == token,
+            "Content or workflow changed; preview and obtain approval again",
+        )
+        self.writes.update({self.folder / name: text for name, text in updates.items()})
+        return self.record_spec_approval(stage, proposed)
+
+    def record_spec_approval(self, stage, specs):
+        self.state["approvals"] = {
+            s: specs.revisions[s] for s in STAGES[: STAGES.index(stage) + 1]
+        }
+        self.state.pop("ready", None)
+        self.state.pop("authorized_milestone", None)
+        return self.save("approved", stage=stage, revision=specs.revisions[stage])
 
     def approve(self, stage, revision):
         require(
@@ -154,10 +459,8 @@ class Workflow:
                 not state["completed"],
                 "Use recovery for an initiative with completed work",
             )
-            state["approvals"] = {
-                s: self.specs.revisions[s] for s in STAGES[: STAGES.index(stage) + 1]
-            }
-            state.pop("ready", None)
+            return self.record_spec_approval(stage, self.specs)
+        state.pop("authorized_milestone", None)
         return self.save("approved", stage=stage, revision=revision)
 
     def spec_review(self, verdict, revision, reason):
@@ -168,10 +471,31 @@ class Workflow:
         require(revision == self.specs.validate(), "Stale specification verdict")
         require(reason.strip(), "Supply a review summary")
         self.state["ready"] = revision if verdict == "ready" else None
+        if verdict != "ready":
+            self.state.pop("authorized_milestone", None)
         if not policy_files(self.repo.root):
             self.state.setdefault("policy", self.policy)
         return self.save(
             "spec-review", verdict=verdict, revision=revision, reason=reason
+        )
+
+    def authorize(self, number):
+        self.ready()
+        state = self.state
+        require(not self.active, "An execution is already active")
+        require(not state.get("policy_pending"), "Recheck the selected milestone first")
+        require(
+            not state.get("authorized_milestone"), "A milestone is already authorized"
+        )
+        task = self.specs.next_task(number)
+        require(task, "No eligible task in the selected scope")
+        require(state["rounds"].get(task, 0) < LIMIT, "Review budget exhausted")
+        state["authorized_milestone"] = number
+        return self.save(
+            "authorized",
+            milestone=number,
+            specs=self.specs.validate(),
+            policy=self.policy,
         )
 
     def start(self, number, policy=False):
@@ -180,6 +504,7 @@ class Workflow:
         require(not self.active, "An execution is already active")
         checks.suite(self.repo)
         if policy:
+            require(state.get("policy_pending"), "No pending policy review")
             require(number in self.specs.plan, "Choose an existing milestone")
             tasks = [t for t in self.specs.tasks if milestone(t) == number]
             require(
@@ -191,7 +516,12 @@ class Workflow:
             require(
                 not state.get("policy_pending"), "Recheck the selected milestone first"
             )
-            task = self.specs.next_task(number)
+            authorized = state.get("authorized_milestone")
+            require(
+                authorized and number in (None, authorized),
+                "Authorize the selected milestone first",
+            )
+            task = self.specs.next_task(authorized)
             require(task, "No eligible task in the selected scope")
             number = milestone(task)
             tasks = [task]
@@ -361,6 +691,8 @@ class Workflow:
             for t in self.specs.tasks
             if milestone(t) == active["milestone"] and t not in self.state["completed"]
         ]
+        if verdict == "pass" and not remaining and not policy:
+            self.state.pop("authorized_milestone", None)
         return self.save(
             "review",
             key=key,
@@ -409,12 +741,13 @@ class Workflow:
         self.blocker_event(number, f"Blocked: {active['key']}\n\n{reason}")
         return self.save("blocked", blocker=number, reason=reason)
 
-    def recover(self, action, revision, reason):
+    def recover(self, action, revision, reason, managed=False):
         state = self.state
         number = state.get("blocked")
         require(number and self.active, "No active blocker")
         blocker = state["blockers"][number]
         require(reason.strip(), "Record the recovery rationale or outcome")
+        require(not managed or action == "begin", "Use --managed only on begin")
         if action == "begin":
             self.ready()
             require(not state.get("candidate"), "Resolve the current attempt first")
@@ -426,16 +759,39 @@ class Workflow:
             for path, text in self.specs.docs.items():
                 self.writes[folder / path] = text
             state["candidate"] = {"path": name, "base": self.specs.validate()}
+            if managed:
+                state["candidate"]["stage"] = "milestones"
+        elif action in ("reject", "interrupt"):
+            require(state.get("candidate"), "Begin a recorded attempt first")
+            name = state.pop("candidate")["path"]
         else:
             require(state.get("candidate"), "Begin a recorded attempt first")
-            candidate = state.pop("candidate")
+            candidate = state["candidate"]
             name = candidate["path"]
-            if action == "pass":
-                self.ready()
+            stage = candidate.get("stage")
+            self.ready()
+            require(candidate["base"] == self.specs.validate(), "Approved base changed")
+            proposed = Specs(documents(self.folder / name), state["completed"])
+            if action in RECOVERY_STAGES:
+                require(stage == action, "Unexpected recovery stage")
                 require(
-                    candidate["base"] == self.specs.validate(), "Approved base changed"
+                    revision and proposed.revisions.get(action) == revision,
+                    "Stale candidate stage",
                 )
-                proposed = Specs(documents(self.folder / name), state["completed"])
+                candidate["stage"] = RECOVERY_STAGES[action]
+            elif action == "ready":
+                require(stage == "review", "Candidate is not awaiting review")
+                require(
+                    proposed.validate() == revision and revision != candidate["base"],
+                    "Review the changed candidate revision",
+                )
+                candidate.update(stage="pass", reviewed=revision)
+            elif action == "pass":
+                require(
+                    stage is None
+                    or (stage == "pass" and candidate["reviewed"] == revision),
+                    "Fresh candidate review required",
+                )
                 require(
                     proposed.validate() == revision,
                     "Review the exact candidate revision",
@@ -470,6 +826,7 @@ class Workflow:
                 self.active.pop("baseline", None)
                 self.active.pop("verification", None)
                 self.active["restart"] = checks.snapshot(self.repo)
+                state.pop("candidate")
         attempt = blocker["attempts"]
         self.blocker_event(number, f"Attempt {attempt}/{LIMIT}: {action}\n\n{reason}")
         return self.save(

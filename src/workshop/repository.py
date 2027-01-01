@@ -105,14 +105,23 @@ class Repository:
                 self.replay()
             yield
 
-    def write(self, changes):
+    def write(self, changes, *, expected=None):
         """Publish related files together; interrupted writes roll forward under lock."""
         require(self.branch == git("branch", "--show-current"), "Branch changed")
+        guards = {}
+        for path, text in (expected or {}).items():
+            name = safe(path).relative_to(self.root).as_posix()
+            guards[name] = digest(text.encode()) if text is not None else None
         entries = []
         for path, text in changes.items():
             name = safe(path).relative_to(self.root).as_posix()
-            entries.append([name, file_hash(path), text])
-        atomic(self.journal, encode({"branch": self.branch, "entries": entries}))
+            before = file_hash(path)
+            require(guards.pop(name, before) == before, f"Concurrent change: {name}")
+            entries.append([name, before, text])
+        atomic(
+            self.journal,
+            encode({"branch": self.branch, "entries": entries, "guards": guards}),
+        )
         self.replay()
 
     def replay(self):
@@ -121,6 +130,13 @@ class Repository:
             self.branch == pending["branch"],
             "Return to the interrupted Workshop branch",
         )
+        # Approval also depends on upstream files that are not being rewritten.
+        for name, before in pending.get("guards", {}).items():
+            path = safe(self.root / name)
+            require(path.is_relative_to(self.folder), "Invalid approval dependency")
+            require(
+                file_hash(path) == before, f"Concurrent change during recovery: {name}"
+            )
         writes = []
         for name, before, text in pending["entries"]:
             path = safe(self.root / name)
@@ -148,7 +164,7 @@ class Repository:
             # Editable installs resolve modules in src/ rather than the wheel.
             bundle = Path(__file__).resolve().parents[2] / "skills"
         for skill in bundle.iterdir():
-            if not skill.name.startswith("workshop-"):
+            if skill.name != "workshop" and not skill.name.startswith("workshop-"):
                 continue
             text = skill.joinpath("SKILL.md").read_bytes().decode()
             path = target / skill.name / "SKILL.md"
@@ -168,6 +184,9 @@ class Repository:
         return {"installed": sorted(installed), "directory": str(target)}
 
     def new(self, title, intent, jira, base):
+        return self.submit_intent(title, intent, jira, base, None, manual=True)
+
+    def submit_intent(self, title, intent, jira, base, approval, *, manual=False):
         require(
             self.branch and not self.branch.startswith("workshop/"),
             "Start on a named base branch",
@@ -196,7 +215,10 @@ class Repository:
             "Invalid Jira key",
         )
         require(
-            re.search(r"^## Objective[ \t]*\r?\n(?!#)\s*\S", intent, re.MULTILINE),
+            re.search(
+                r"^## Objective[ \t]*\r?\n\s*(?!#{1,6}[ \t])\S", intent, re.MULTILINE
+            )
+            and "<replace>" not in intent,
             "Expected an intent with a non-empty ## Objective",
         )
         stem = re.sub("[^a-z0-9]+", "-", title.lower()).strip("-")[:80].rstrip("-")
@@ -223,13 +245,22 @@ class Repository:
                 cwd=self.root,
             )
             require(ignored.returncode == 1, f"Check Git ignore rules for {path}")
+        revision = digest(intent.encode())
+        if not manual:
+            token = fingerprint(["intent", self.branch, head, branch, title, revision])
+            if approval is None:
+                return {"approval": token, "revision": revision, "branch": branch}
+            require(
+                token == approval,
+                "Intent or base changed; preview and obtain approval again",
+            )
         state = {
             "version": 1,
             "slug": slug,
             "branch": branch,
             "base": self.branch,
             "base_commit": head,
-            "approvals": {"intent": digest(intent.encode())},
+            "approvals": {"intent": revision},
             "completed": [],
             "rounds": {},
             "blockers": {},
@@ -244,7 +275,13 @@ class Repository:
             "Unexpected branch or existing initiative after switch",
         )
         self.write({folder / "intent.md": intent, folder / "state.json": encode(state)})
-        return {"slug": slug, "branch": branch, "base": state["base"], "files": paths}
+        return {
+            "slug": slug,
+            "branch": branch,
+            "base": state["base"],
+            "files": paths,
+            "revision": revision,
+        }
 
     def records(self):
         for path in sorted(safe(self.folder).glob("*/state.json")):

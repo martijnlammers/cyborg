@@ -1,10 +1,16 @@
+import hashlib
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import chdir
 from pathlib import Path
+from unittest.mock import patch
+
+from workshop import repository
+from workshop.workflow import Workflow
 
 
 class WorkshopTest(unittest.TestCase):
@@ -30,15 +36,111 @@ class WorkshopTest(unittest.TestCase):
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.repo, check=True)
 
-    def cli(self, *args, code=0):
+    def cli(self, *args, code=0, stdin=None):
         binary = Path(sys.executable).with_name(
             "workshop.exe" if os.name == "nt" else "workshop"
         )
         p = subprocess.run(
-            [binary, *args], check=False, cwd=self.repo, text=True, capture_output=True
+            [binary, *args],
+            check=False,
+            cwd=self.repo,
+            text=True,
+            capture_output=True,
+            input=stdin,
         )
         self.assertEqual(p.returncode, code, (args, p.stdout, p.stderr))
         return p.stderr if code == 2 else json.loads(p.stdout)
+
+    def publish(self, stage, text, *args):
+        preview = self.cli("preview", stage, *args, stdin=text)
+        return self.cli(
+            "publish", stage, *args, "--approval", preview["approval"], stdin=text
+        )
+
+    def test_publish_stages_from_stdin(self):
+        folder = self.repo / ".workshop/export"
+        intent = self.intent.read_text()
+        self.publish("intent", intent, "--title", "Export", "--base", "main")
+        self.assertEqual((folder / "intent.md").read_bytes(), intent.encode())
+        for stage, text, action in (
+            ("milestones", "1. Export data.\n2. Count rows.\n", "define_architecture"),
+            ("architecture", "A01: Stream output.", "define_tasks"),
+        ):
+            result = self.publish(stage, text)
+            self.assertEqual((folder / f"{stage}.md").read_bytes(), text.encode())
+            self.assertEqual(result["revision"], self.cli("status")["revisions"][stage])
+            self.assertEqual(self.cli("next")["action"], action)
+        tasks = {}
+        for number in ("01", "02"):
+            template = self.cli("template", "tasks", "--milestone", number)
+            tasks[number] = template["markdown"].replace("<replace>", "Check " + number)
+        self.publish("tasks", json.dumps(tasks))
+        for number, text in tasks.items():
+            path = folder / "milestones" / number / "tasks.md"
+            self.assertEqual(
+                hashlib.sha256(path.read_bytes()).digest(),
+                hashlib.sha256(text.encode()).digest(),
+            )
+        state = json.loads((folder / "state.json").read_text())
+        self.assertEqual(state["approvals"], self.cli("status")["revisions"])
+        self.assertEqual(self.cli("next")["action"], "spec_review")
+
+    def specification_snapshot(self):
+        return {
+            path: path.read_bytes()
+            for directory in (self.repo / ".workshop", self.repo / ".git/workshop")
+            for path in directory.rglob("*")
+            if path.is_file()
+        }
+
+    def test_displayed_draft_is_bound_to_publication(self):
+        self.setup_plan()
+        before = self.specification_snapshot()
+        displayed = "A01: Stream UTF-8 output.\n"
+        altered = displayed.rstrip()
+        preview = self.cli("preview", "architecture", stdin=displayed)
+        self.cli("preview", "architecture", stdin="A01: Rejected alternative.")
+        self.assertEqual(self.specification_snapshot(), before)
+        publish = ("publish", "architecture", "--approval", preview["approval"])
+        self.assertIn("changed", self.cli(*publish, stdin=altered, code=2))
+        self.cli(*publish, stdin="Missing decision", code=2)
+        self.assertEqual(self.specification_snapshot(), before)
+        self.cli(*publish, stdin=displayed)
+        persisted = (self.folder / "architecture.md").read_bytes()
+        self.assertEqual(
+            hashlib.sha256(persisted).digest(),
+            hashlib.sha256(displayed.encode()).digest(),
+        )
+        self.cli(*publish, stdin=displayed, code=2)
+
+    def test_stale_and_ambiguous_task_publication(self):
+        self.setup_plan()
+        text = self.tasks.read_text()
+        content = json.dumps({"01": text})
+        token = self.cli("preview", "tasks", stdin=content)["approval"]
+        publish = ("publish", "tasks", "--approval", token)
+        before = self.specification_snapshot()
+        self.cli(*publish, stdin="{}", code=2)
+        self.cli(*publish, stdin='{"01":"discarded",' + content[1:], code=2)
+        self.assertEqual(self.specification_snapshot(), before)
+        self.publish("architecture", "A01: Changed upstream.")
+        before = self.specification_snapshot()
+        self.cli(*publish, stdin=content, code=2)
+        self.assertEqual(self.specification_snapshot(), before)
+
+    def test_rejected_intent_leaves_base_untouched(self):
+        args = ("intent", "--title", "Export")
+        intent = self.intent.read_text()
+        token = self.cli("preview", *args, stdin=intent)["approval"]
+        self.cli("publish", *args, "--approval", token, stdin=intent + "Extra", code=2)
+        self.cli(
+            "preview",
+            *args,
+            stdin="## Objective\n\n## Proposal\nNot an objective",
+            code=2,
+        )
+        self.assertFalse((self.repo / ".workshop").exists())
+        self.assertEqual(self.cli("status")["branch"], "main")
 
     def setup_plan(self):
         self.cli("new", "Export", "--intent", self.intent)
@@ -77,10 +179,182 @@ Source: [Milestone 1](../../milestones.md) - Export data.
 
     def implement(self):
         self.setup_plan()
+        self.cli("authorize", "01")
         self.cli("start")
         self.cli("baseline", code=1)
         (self.repo / "export").write_text("result")
         self.cli("verify")
+
+    def assert_route(self, action, specialist, human):
+        decision = self.cli("next")
+        self.assertEqual(self.cli("status")["decision"], decision)
+        self.assertEqual(decision["action"], action)
+        self.assertEqual(decision["specialist"], specialist)
+        self.assertIs(decision["requires_human_input"], human)
+        self.assertTrue(decision["reason"])
+        self.assertTrue(decision["phase"])
+        return decision
+
+    def test_routing_from_discovery_to_approval(self):
+        self.assertIsNone(
+            self.assert_route("discover", "workshop-discover", True)["initiative"]
+        )
+        self.cli("new", "Export", "--intent", self.intent)
+        self.assertEqual(
+            self.assert_route("define_milestones", "workshop-refine", True)[
+                "initiative"
+            ],
+            "export",
+        )
+        plan = self.repo / ".workshop/export/milestones.md"
+        plan.write_text("1. Export data.")
+        gate = self.assert_route("approve_milestones", "workshop-refine", True)
+        self.assertEqual(gate["after_approval"], "workshop-architect")
+        self.cli("approve", "milestones", self.cli("status")["revisions"]["milestones"])
+        self.assert_route("define_architecture", "workshop-architect", True)
+        plan.write_text("invalid")
+        self.assert_route("blocked", None, True)
+
+    def test_changed_policy_overrides_ready_verdict(self):
+        self.setup_plan()
+        (self.repo / ".workshop/standards.md").write_text("Use UTF-8.")
+        self.assert_route("approve_policy", "workshop-quality-assurance", True)
+        self.cli("authorize", "01", code=2)
+        self.cli("approve", "policy", self.cli("status")["policy"])
+        self.assert_route("authorize", "workshop-implement", True)
+
+    def test_execution_routing(self):
+        self.setup_plan()
+        self.cli("authorize", "01")
+        self.cli("start")
+        self.assert_route("baseline", "workshop-implement", False)
+        self.cli("baseline", code=1)
+        self.assert_route("verify", "workshop-implement", False)
+        (self.repo / "export").touch()
+        self.cli("verify")
+        self.assert_route("review_begin", "workshop-review-implementation", False)
+        self.cli("review", "begin")
+        self.assert_route("review_verdict", "workshop-review-implementation", False)
+        self.cli("review", "pass", "--reason", "OK")
+        self.assert_route("complete", None, False)
+
+    def test_identical_failed_runs_do_not_count_as_progress(self):
+        self.setup_plan()
+        self.cli("authorize", "01")
+        self.cli("start")
+        self.cli("baseline", code=1)
+        self.cli("verify", code=1)
+        previous = self.cli("next")["progress"]
+        self.cli("verify", code=1)
+        self.assertIn(
+            "No workflow progress", self.cli("next", "--since", previous, code=2)
+        )
+        (self.repo / "export").touch()
+        self.cli("verify")
+        self.assertEqual(
+            self.cli("next", "--since", previous)["action"], "review_begin"
+        )
+
+    def install_skills(self):
+        self.cli("init")
+        self.git("add", ".agents")
+        self.git(
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-qm",
+            "Install skills",
+        )
+
+    def test_fresh_session_reconstructs_approved_context_without_writes(self):
+        self.install_skills()
+        self.assert_route("discover", "workshop-discover", True)
+        self.publish("intent", self.intent.read_text(), "--title", "Export")
+        self.publish("milestones", "1. Export data.\n")
+        before = self.specification_snapshot()
+        decision = self.assert_route("define_architecture", "workshop-architect", True)
+        self.assertEqual(decision["initiative"], "export")
+        self.assertEqual(self.specification_snapshot(), before)
+
+    def test_authorization_survives_task_boundary_but_not_milestone(self):
+        self.setup_plan()
+        plan = self.folder / "milestones.md"
+        plan.write_text(plan.read_text() + "2. Import data.\n")
+        draft = self.cli("template", "tasks", "--milestone", "2")
+        second = Path(draft["path"])
+        second.parent.mkdir()
+        second.write_text(draft["markdown"].replace("<replace>", "Import"))
+        task = self.tasks.read_text().split("- [ ]", 1)[1]
+        self.tasks.write_text(
+            self.tasks.read_text() + "- [ ]" + task.replace("T01", "T02")
+        )
+        revisions = self.cli("status")["revisions"]
+        for stage in ("milestones", "architecture", "tasks"):
+            self.cli("approve", stage, revisions[stage])
+        self.cli("spec-review", "ready", revisions["tasks"], "--reason", "Covered")
+        record = self.folder / "state.json"
+        before = record.read_bytes()
+        self.cli("start", "01", code=2)
+        self.assertEqual(record.read_bytes(), before)
+        self.assert_route("authorize", "workshop-implement", True)
+        self.cli("authorize", "1")
+        (self.repo / "export").touch()
+        for key in ("M01-T01", "M01-T02"):
+            if key == "M01-T02":
+                resumed = self.cli("status")
+                self.assertIsNone(resumed["active"])
+                self.assertEqual(resumed["authorized_milestone"], "01")
+                self.assertEqual(resumed["rounds"], {"M01-T01": 2})
+                self.assertEqual(resumed["completed"], ["M01-T01"])
+            before = record.read_bytes()
+            self.cli("start", "02", code=2)
+            self.assertEqual(record.read_bytes(), before)
+            self.assertEqual(
+                self.assert_route("start", "workshop-implement", False)["tasks"], [key]
+            )
+            self.assertEqual(self.cli("start")["key"], key)
+            baseline = self.cli("baseline")["result"]["id"]
+            first = self.cli("verify")["result"]["id"]
+            if key == "M01-T01":
+                self.cli("review", "begin")
+                self.cli("review", "changes", "--reason", "Output is empty")
+                repair = self.assert_route("verify", "workshop-implement", False)
+                self.assertEqual(repair["reason"], "Output is empty")
+                self.assertEqual(repair["tasks"], [key])
+                self.cli("review", "begin", code=2)
+                (self.repo / "export").write_text("result")
+                self.assertNotEqual(self.cli("verify")["result"]["id"], first)
+                active = self.cli("status")["active"]
+                self.assertEqual(active["baseline"]["id"], baseline)
+            self.assert_route("review_begin", "workshop-review-implementation", False)
+            self.cli("review", "begin")
+            self.cli("review", "pass", "--reason", "OK")
+        self.assertEqual(self.cli("status")["rounds"], {"M01-T01": 2, "M01-T02": 1})
+        self.assertIn("[ ]", second.read_text())
+        self.assertIsNone(self.cli("status")["authorized_milestone"])
+        self.assertEqual(
+            self.assert_route("authorize", "workshop-implement", True)["milestone"],
+            "02",
+        )
+        before = record.read_bytes()
+        self.cli("start", code=2)
+        self.assertEqual(record.read_bytes(), before)
+        self.cli("authorize", "02")
+        self.assertEqual(self.cli("start")["key"], "M02-T01")
+
+    def test_rejected_specification_does_not_repeat_review(self):
+        self.setup_plan()
+        self.cli("authorize", "1")
+        revision = self.cli("status")["revisions"]["tasks"]
+        self.cli("spec-review", "changes", revision, "--reason", "Missing scenario")
+        self.assertEqual(
+            self.assert_route("blocked", None, True)["reason"], "Missing scenario"
+        )
+        self.cli("spec-review", "ready", revision, "--reason", "Rechecked")
+        self.assert_route("authorize", "workshop-implement", True)
+        self.cli("start", code=2)
 
     def test_templates_and_dependency_order(self):
         self.cli("new", "Export", "--intent", self.intent)
@@ -109,6 +383,54 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.cli("check", "remove", "extra")
         result = self.cli("verify")["result"]
         self.assertEqual(result["comparison"], {"tests": "fixed"})
+
+    def test_interrupted_task_publication_checks_upstream_and_replays_once(self):
+        self.cli("new", "Export", "--intent", self.intent)
+        folder = self.repo / ".workshop/export"
+        self.publish("milestones", "1. Export.\n2. Count.\n")
+        architecture = folder / "architecture.md"
+        architecture.write_text("A01: Stream data.")
+        revision = self.cli("status")["revisions"]["architecture"]
+        self.cli("approve", "architecture", revision)
+        documents = {}
+        for number in ("01", "02"):
+            draft = self.cli("template", "tasks", "--milestone", number)
+            documents[number] = draft["markdown"].replace("<replace>", "Output")
+        content = json.dumps(documents)
+        preview = self.cli("preview", "tasks", stdin=content)
+        original_atomic = repository.atomic
+        second = folder / "milestones/02/tasks.md"
+
+        def interrupt(path, text):
+            if path == second:
+                raise InterruptedError
+            original_atomic(path, text)
+
+        with chdir(self.repo), patch.object(repository, "atomic", interrupt):
+            repo = repository.Repository()
+            with repo.locked(), self.assertRaises(InterruptedError):
+                Workflow(repo).submit("tasks", content, preview["approval"])
+        self.assertEqual(
+            (folder / "milestones/01/tasks.md").read_text(), documents["01"]
+        )
+        self.assertFalse(second.exists())
+        record = folder / "state.json"
+        before = record.read_bytes()
+        architecture.write_text("A01: External change.")
+        self.assertIn("architecture.md", self.cli("status", code=2))
+        self.assertEqual(architecture.read_text(), "A01: External change.")
+        self.assertEqual(record.read_bytes(), before)
+        self.assertFalse(second.exists())
+        architecture.write_text("A01: Stream data.")
+        self.assertEqual(self.cli("status")["revisions"]["tasks"], preview["revision"])
+        self.assertEqual(second.read_text(), documents["02"])
+        self.assertFalse(repo.journal.exists())
+        events = self.cli("history")
+        self.assertEqual(
+            [e["stage"] for e in events], ["milestones", "architecture", "tasks"]
+        )
+        self.assertEqual(events[-1]["revision"], preview["revision"])
+        self.assertEqual(self.cli("next")["action"], "spec_review")
 
     def test_interrupted_transaction_replays_only_without_conflicts(self):
         self.cli("init")
@@ -145,6 +467,7 @@ Source: [Milestone 1](../../milestones.md) - Export data.
 
     def test_recovery_limit(self):
         self.setup_plan()
+        self.cli("authorize", "01")
         self.cli("start")
         self.cli("block", "--reason", "API unavailable")
         for _ in range(5):
@@ -156,11 +479,33 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.assertEqual(self.cli("status")["next"], "escalate")
 
     def test_install_preserves_user_changes(self):
-        self.assertEqual(len(self.cli("init")["installed"]), 9)
+        installed = self.cli("init")["installed"]
+        self.assertIn("workshop", installed)
+        self.assertEqual(len(installed), 10)
         skill = self.repo / ".agents/skills/workshop-refine/SKILL.md"
         skill.write_text("user edit")
         self.assertIn("overwrite", self.cli("update", code=2))
         self.assertEqual(skill.read_text(), "user edit")
+
+    def test_update_adds_manager_to_specialist_installation(self):
+        skills = self.repo / ".agents/skills"
+        manifest = skills / ".workshop.json"
+        self.cli("init")
+        original = json.loads(manifest.read_text())
+        manager = skills / "workshop/SKILL.md"
+        manager.unlink()
+        manager.parent.rmdir()
+        specialists = {k: v for k, v in original.items() if k != "workshop"}
+        manifest.write_text(json.dumps(specialists))
+        self.cli("update")
+        self.assertIn("\nname: workshop\n", manager.read_text())
+        for name, expected in original.items():
+            actual = (skills / name / "SKILL.md").read_bytes()
+            self.assertEqual(hashlib.sha256(actual).hexdigest(), expected)
+        self.assertEqual(json.loads(manifest.read_text()), original)
+        manager.write_text("local manager")
+        self.assertIn("overwrite", self.cli("update", code=2))
+        self.assertEqual(manager.read_text(), "local manager")
 
     def test_branch_collision_and_dirty_worktree(self):
         self.git("branch", "workshop/PROJ-42-export")
@@ -172,6 +517,7 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.assertEqual(self.cli(*args)["branch"], "workshop/PROJ-42-export-2")
         self.git("switch", "-q", "main")
         self.assertIn("Expected one initiative", self.cli("status", code=2))
+        self.assertIn("Expected one initiative", self.cli("next", code=2))
 
     def test_dependent_approval_and_cycle(self):
         self.setup_plan()
@@ -191,8 +537,13 @@ Source: [Milestone 1](../../milestones.md) - Export data.
             self.cli("verify")
             self.cli("review", "begin")
             self.cli("review", "changes", "--reason", "Needs fixes")
-        self.assertEqual(self.cli("status")["next"], "escalate")
+        self.assert_route("escalate", None, True)
+        record = self.folder / "state.json"
+        before = record.read_bytes()
         self.cli("review", "begin", code=2)
+        self.cli("authorize", "01", code=2)
+        self.cli("resume", "--reason", "Retry", code=2)
+        self.assertEqual(record.read_bytes(), before)
         self.assertIn("[ ]", self.tasks.read_text())
 
     def test_review_and_policy_repair(self):
@@ -203,6 +554,7 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.assertEqual(self.cli("status")["next"], "all tasks checked")
         (self.repo / ".workshop/standards.md").write_text("S01: CSV only")
         self.cli("approve", "policy", self.cli("status")["policy"])
+        self.assert_route("policy_review", "workshop-quality-assurance", True)
         self.cli("policy-review", "1")
         self.cli("baseline")
         self.cli("verify")
@@ -215,9 +567,96 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.assertIn("[x]", self.tasks.read_text())
         self.assertEqual(sorted(self.cli("status")["rounds"].values()), [1, 2])
 
+    def test_installed_workflow_through_targeted_policy_repair(self):
+        self.install_skills()
+        self.cli(
+            "check",
+            "add",
+            "--expect",
+            "42",
+            "output",
+            "--",
+            sys.executable,
+            "-c",
+            "from pathlib import Path; print(int(Path('reading').read_text()))",
+        )
+        self.assert_route("discover", "workshop-discover", True)
+        self.publish("intent", self.intent.read_text(), "--title", "Export")
+        self.publish("milestones", "1. Export data.\n")
+        self.publish("architecture", "A01: Export a decimal reading as text.")
+        text = """# Milestone 1: Export data
+Source: [Milestone 1](../../milestones.md) - Export data.
+
+- [ ] **M01-T01 - Export the reading**
+  - Given: a reading of 42
+  - When: inspecting the exported file
+  - Then: the root file reading contains decimal text per A01
+  - Expected result: 42
+  - Evidence: file contents
+
+- [ ] **M01-T02 - Verify decimal round trip**
+  - Depends on: M01-T01
+  - Given: the exported reading
+  - When: parsed as a decimal integer
+  - Then: the original value is preserved
+  - Expected result: 42
+  - Evidence: trusted output check
+"""
+        self.publish("tasks", json.dumps({"01": text}))
+        self.assert_route("spec_review", "workshop-review-specs", False)
+        revision = self.cli("status")["revisions"]["tasks"]
+        self.cli("spec-review", "ready", revision, "--reason", "Covered")
+        self.assert_route("authorize", "workshop-implement", True)
+        self.assertEqual(self.cli("next", "--feedback")["action"], "authorize")
+        self.cli("authorize", "01")
+        reading = self.repo / "reading"
+        for key in ("M01-T01", "M01-T02"):
+            self.assertEqual(self.cli("start")["key"], key)
+            self.cli("baseline", code=1 if key == "M01-T01" else 0)
+            if key == "M01-T01":
+                reading.write_text("42")
+            self.cli("verify")
+            self.cli("review", "begin")
+            self.cli("review", "pass", "--reason", "Decimal value 42")
+        self.assert_route("complete", None, False)
+        feedback = self.cli("next", "--feedback")
+        self.assertEqual(self.cli("status", "--feedback")["decision"], feedback)
+        self.assertEqual(feedback["specialist"], "workshop-quality-assurance")
+        self.assertEqual(feedback["action"], "discuss_feedback")
+        self.assertTrue(feedback["requires_human_input"])
+        self.assert_route("complete", None, False)
+        (self.repo / ".workshop/standards.md").write_text(
+            "S01: End text files with LF."
+        )
+        self.assert_route("approve_policy", "workshop-quality-assurance", True)
+        self.assertEqual(self.cli("next", "--feedback")["action"], "approve_policy")
+        self.cli("approve", "policy", self.cli("status")["policy"])
+        self.cli("policy-review", "01")
+        self.cli("baseline")
+        self.cli("verify")
+        self.cli("review", "begin")
+        self.cli(
+            "review", "changes", "--reason", "S01: Missing LF", "--affected", "M01-T01"
+        )
+        self.assert_route("verify", "workshop-implement", False)
+        self.assertEqual(self.cli("status")["completed"], ["M01-T02"])
+        reading.write_text("42\n")
+        self.cli("verify")
+        sweep = self.assert_route(
+            "review_begin", "workshop-review-implementation", False
+        )
+        self.assertEqual(sweep["tasks"], ["M01-T01", "M01-T02"])
+        self.cli("review", "begin")
+        self.cli("review", "pass", "--reason", "S01 and decimal output verified")
+        self.assert_route("complete", None, False)
+        self.assertEqual(self.cli("status")["completed"], sweep["tasks"])
+        self.assertEqual(self.cli("status")["revisions"]["tasks"], revision)
+        self.assertEqual(reading.read_bytes(), b"42\n")
+
     def test_recovery_stages_and_validates_candidate(self):
         self.implement()
         self.cli("block", "--reason", "Unsupported API")
+        self.assert_route("recover_begin", "workshop-unblock", False)
         self.cli("recover", "begin", "--reason", "Try streaming API")
         self.cli("recover", "begin", "--reason", "Nested", code=2)
         candidate = Path(self.cli("status")["candidate"])
@@ -246,3 +685,35 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         )
         self.assertIn("library", original.read_text())
         self.assertEqual(self.cli("status")["next"], "baseline")
+
+    def test_managed_recovery_requires_fresh_candidate_review(self):
+        self.implement()
+        self.cli("block", "--reason", "Unsupported API")
+        self.cli("recover", "begin", "--managed", "--reason", "Use local library")
+        status = self.cli("status")
+        architecture = Path(status["candidate"]) / "architecture.md"
+        architecture.write_text("A01: Stream via local library")
+        self.cli("recover", "tasks", "invalid", "--reason", "Skip", code=2)
+        for stage, role in (
+            ("milestones", "refine"),
+            ("architecture", "architect"),
+            ("tasks", "tasks"),
+        ):
+            self.assert_route(f"recover_{stage}", "workshop-" + role, False)
+            rev = self.cli("status")["candidate_revisions"][stage]
+            self.cli("recover", stage, rev, "--reason", "Assessed")
+        self.assert_route("review_candidate", "workshop-review-specs", False)
+        revision = self.cli("status")["candidate_revision"]
+        promote = ("recover", "pass", revision, "--reason", "Reviewed")
+        self.cli(*promote, code=2)
+        self.cli("recover", "ready", revision, "--reason", "Coverage retained")
+        self.assert_route("promote_candidate", "workshop-unblock", False)
+        original = architecture.read_text()
+        architecture.write_text("A01: Unreviewed")
+        self.assert_route("blocked", None, True)
+        self.cli(*promote, code=2)
+        architecture.write_text(original)
+        self.cli(*promote)
+        self.assert_route("baseline", "workshop-implement", False)
+        self.assertEqual(self.cli("status")["authorized_milestone"], "01")
+        self.cli("verify", code=2)

@@ -1,6 +1,6 @@
 # Workshop
 
-Workshop combines nine agent skills with a Python CLI for specification-driven
+Workshop combines a manager and nine specialist skills with a Python CLI for specification-driven
 development and acceptance test-driven development. People and agents decide
 what to build; the CLI records approvals, runs checks and applies transitions.
 
@@ -9,7 +9,7 @@ what to build; the CLI records approvals, runs checks and applies transitions.
 ### Install from GitHub
 
 Install [uv](https://docs.astral.sh/uv/) and Git. Install the CLI (Python 3.11+)
-once, then run `workshop init` in each project where you want the nine skills.
+once, then run `workshop init` in each project where you want the ten skills.
 You don't need to clone Workshop.
 
 ```sh
@@ -46,7 +46,11 @@ automatically migrated and do not have CLI gates.
 Run from the project root. `workshop list` lists initiatives in this checkout;
 `workshop status` selects the initiative on the current branch and reports
 revisions, validation problems and the next action. `workshop history` shows
-the recorded events. For example:
+the recorded events. `workshop next` returns just the `decision` object from
+`workshop status`: initiative, phase, specialist, action, `requires_human_input`,
+reason and applicable milestone/task IDs. Both commands use the same routing
+logic. A missing document needs drafting, not approval. Stop on errors or
+blocked decisions rather than guessing the next specialist. For example:
 
 ```sh
 # Discover: only after approval or explicit direct capture
@@ -55,6 +59,25 @@ workshop template milestones --count 2
 workshop status
 ```
 
+For conversational approvals, pipe the proposed UTF-8 Markdown to
+`workshop preview <stage>` before showing it in chat. Keep its `approval`
+fingerprint in the conversation. Only after explicit approval, send the same
+content to `workshop publish <stage> --approval <fingerprint>`. Both commands
+take `--title "Export readings" --base main` for a new `intent` (optional
+`--jira KEY-123`). For `milestones` and `architecture` send one document;
+for `tasks` send a JSON object mapping every milestone number to its full
+Markdown, e.g. `{"01":"...","02":"..."}`. Preview writes no draft. Publication
+uses the transaction journal for the documents and their approval record.
+After an interruption, the next command on the same branch finishes the
+publication. If a target or an upstream specification changed, recovery
+stops and identifies the conflicting path. Preserve external edits separately
+and reconcile the conflict before retrying.
+The fingerprint binds content and context, not the identity of the approver.
+Keep the original fingerprint when publishing; never regenerate it after
+approval. If the text (including line endings) or workflow changes, preview
+again and obtain fresh approval. If the user declines, do not publish.
+
+The file-based commands above remain available for manual use.
 Intent needs a nonempty `## Objective`. Templates return a path and Markdown
 without writing files. Replace placeholders, discuss the draft in chat and
 save only the agreed text. Record each approval against the revision from
@@ -69,6 +92,8 @@ that fail on missing tests or unmet thresholds. For example, in a Python project
 
 ```sh
 workshop check add --timeout 120 tests -- python -m unittest discover -s tests
+# Only after the user chooses to implement milestone 1:
+workshop authorize 1
 workshop start 1
 workshop baseline
 # Implement the selected task and collect scenario evidence.
@@ -77,6 +102,13 @@ workshop verify
 workshop review begin
 workshop review pass --reason "Verified both export scenarios and the regression suite"
 ```
+
+Specification readiness is not execution permission. `workshop authorize 1`
+records the user's decision once for that milestone. `workshop start` uses
+the authorized scope even after a restart; naming another milestone fails.
+Permission ends at milestone completion, a new specification or policy
+approval, or a non-ready specification verdict. It does not reset retry
+budgets. As with approvals, the CLI records rather than authenticates consent.
 
 Repeat `start 1` only until `milestone_complete` is true. A failing baseline
 or verification exits 1; input and workflow errors exit 2. Investigate baseline
@@ -204,6 +236,7 @@ Workshop paths are relative to `.workshop/<slug>/` unless marked as shared.
 
 | Skill | Files created or updated | Chat output |
 | --- | --- | --- |
+| Manager | None of its own | Current workflow position and specialist handoff |
 | Discover | `intent.md` on a new initiative branch | Branch, saved path and summary |
 | Refine | `milestones.md` | Proposed milestones |
 | Architect | `architecture.md` | Design decisions, trade-offs and required checks |
@@ -219,6 +252,47 @@ Workshop paths are relative to `.workshop/<slug>/` unless marked as shared.
 Use these in your agent's chat; invocation syntax may vary by agent.
 Discuss drafts in plain chat without menus or required keywords. For CLI
 initiatives, record the agreed revisions as described above.
+
+### Workshop Manager
+
+Start with `/workshop Users need to analyze readings offline` or use
+`/workshop` on an initiative branch to resume. The manager consults
+`workshop next` and introduces the responsible specialist. In a fresh chat,
+it resumes from approved documents and recorded workflow state, not from
+unsaved drafts. For example, after milestone approval, `/workshop` introduces
+Architect without requiring you to repeat the initiative name. You can still
+invoke any specialist directly. After updating an existing installation,
+reload the agent's skills if `/workshop` isn't visible.
+
+During a [managed handoff](skills/workshop/SKILL.md#managed-handoff), the
+manager announces who is taking over, why, what to expect and whether you
+need to respond. The specialist returns its result, question or blocker to
+the manager. These are visible roles in the conversation, not a guarantee
+of separate agent processes.
+
+Calling a specialist directly starts a standalone assignment, even after
+a manager-led conversation. For example, `/workshop-implement` coordinates
+its own review and recovery. Both modes use the same CLI approval gates.
+
+With `/workshop`, respond in ordinary language. Ask for changes to keep
+discussing a proposal, or approve the exact draft shown in chat. Workshop
+checks the CLI again after saving. Approving specifications never grants
+permission to implement a milestone.
+
+Once you authorize one milestone, the manager coordinates implementation,
+verification, review and any required repairs without asking between tasks.
+It stops at the next authorization gate. Requesting status alone does not
+start work.
+
+Bare `/workshop` resumes the authorized milestone even between tasks.
+The manager checks `workshop next --since <progress>` after automatic
+assignments. An unchanged decision with no new evidence stops coordination
+rather than repeatedly invoking the same specialist.
+
+After delivery, give `/workshop` feedback and identify the milestone to
+recheck. The manager uses `workshop next --feedback` and `workshop status
+--feedback` to request QA without reopening work. Policy changes still
+require approval; only confirmed violations are reopened for repair.
 
 ### Workshop Discover
 
@@ -391,6 +465,13 @@ affected specifications without renewed approval,
 but cannot change the intent or weaken the proof. Only a fresh **Ready**
 review lets Implement resume the blocked task. The CLI promotes only the
 reviewed candidate revision, preserving existing milestone and task IDs.
+
+Managed recovery uses `workshop recover begin --managed --reason ...`.
+The CLI records `milestones`, `architecture` and `tasks` assessments
+against the corresponding `candidate_revisions` from `workshop status`.
+Review Specs records `workshop recover ready <revision> --reason ...`;
+only that reviewed revision can then be promoted by Unblock. Standalone
+recovery retains the existing single-coordinator commands.
 
 After a failed attempt, Unblock checks the remaining budget and looks for
 a different approach before retrying.

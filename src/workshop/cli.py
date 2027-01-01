@@ -8,7 +8,7 @@ from pathlib import Path
 from . import checks
 from .repository import Repository, Stop, encode, read, require
 from .specs import STAGES, template
-from .workflow import Workflow
+from .workflow import Workflow, workflow_status
 
 
 def parser():
@@ -18,10 +18,18 @@ def parser():
     commands.add_parser("init", help="Install skills under .agents/skills")
     commands.add_parser("update", help="Update unmodified managed skills")
     commands.add_parser("list", help="List initiatives in this checkout")
-    commands.add_parser(
+    status = commands.add_parser(
         "status", help="Show revisions and the next action on this branch"
     )
     commands.add_parser("history", help="Show recorded workflow events")
+    next_action = commands.add_parser("next", help="Show the current workflow decision")
+    for command in (status, next_action):
+        command.add_argument(
+            "--feedback", action="store_true", help="Request QA for completed work"
+        )
+    next_action.add_argument(
+        "--since", help="Stop if the previous automatic decision has not progressed"
+    )
     draft = commands.add_parser(
         "template", help="Preview a new document with numbered entries"
     )
@@ -41,6 +49,19 @@ def parser():
     )
     new.add_argument("--jira")
     new.add_argument("--base")
+    for name, help_text in (
+        ("preview", "Fingerprint a proposed specification from stdin without saving"),
+        ("publish", "Save the approved specification from stdin and record approval"),
+    ):
+        sub = commands.add_parser(name, help=help_text)
+        sub.add_argument("stage", choices=STAGES)
+        sub.add_argument("--title", help="New initiative title (intent only)")
+        sub.add_argument("--base")
+        sub.add_argument("--jira")
+        if name == "publish":
+            sub.add_argument(
+                "--approval", required=True, help="Exact preview fingerprint"
+            )
     approve = commands.add_parser(
         "approve", help="Record human approval of an exact revision"
     )
@@ -63,6 +84,7 @@ def parser():
     add.add_argument("name")
     add.add_argument("argv", nargs="+")
     for command, help_text in (
+        ("authorize", "Record explicit implementation permission for one milestone"),
         ("start", "Select the next task and capture the worktree"),
         ("policy-review", "Recheck a completed milestone"),
     ):
@@ -86,7 +108,12 @@ def parser():
     recover = commands.add_parser(
         "recover", help="Stage and review a recovery candidate"
     )
-    recover.add_argument("action", choices=("begin", "pass", "reject", "interrupt"))
+    recover.add_argument(
+        "action", choices=("begin", *STAGES[1:], "ready", "pass", "reject", "interrupt")
+    )
+    recover.add_argument(
+        "--managed", action="store_true", help="Track specialist stages on begin"
+    )
     recover.add_argument("revision", nargs="?")
     recover.add_argument("--reason", required=True)
     return root
@@ -103,11 +130,30 @@ def dispatch(repo, args):
         ]
     if cmd == "new":
         return repo.new(args.title, read(args.intent), args.jira, args.base)
+    if cmd in ("preview", "publish"):
+        approval = args.approval if cmd == "publish" else None
+        if args.stage == "intent":
+            require(args.title, "Supply --title for the new initiative")
+            return repo.submit_intent(
+                args.title, args.content, args.jira, args.base, approval
+            )
+        require(
+            not (args.title or args.base or args.jira), "Branch options require intent"
+        )
+        return Workflow(repo).submit(args.stage, args.content, approval)
     if cmd == "check":
         return checks.configure(repo, args)
+    if cmd in ("status", "next"):
+        status = workflow_status(repo, feedback=args.feedback)
+        if cmd == "status":
+            return status
+        decision = status["decision"]
+        require(
+            args.since is None or args.since != decision.get("progress"),
+            f"No workflow progress on {decision['action']}; inspect the specialist result and history before retrying",
+        )
+        return decision
     flow = Workflow(repo)
-    if cmd == "status":
-        return flow.status()
     if cmd == "template":
         return template(flow.folder, args.stage, args.count, args.milestone)
     if cmd == "history":
@@ -118,12 +164,14 @@ def dispatch(repo, args):
         return flow.approve(args.stage, args.revision)
     if cmd == "spec-review":
         return flow.spec_review(args.verdict, args.revision, args.reason)
-    if cmd in ("start", "policy-review"):
+    if cmd in ("authorize", "start", "policy-review"):
         require(
             args.milestone is None or args.milestone > 0,
             "Use a positive milestone number",
         )
         number = f"{args.milestone:02}" if args.milestone else None
+        if cmd == "authorize":
+            return flow.authorize(number)
         return flow.start(number, cmd == "policy-review")
     if cmd in ("baseline", "verify"):
         return flow.verify(cmd == "baseline")
@@ -132,13 +180,15 @@ def dispatch(repo, args):
     if cmd == "block":
         return flow.block(args.reason)
     if cmd == "recover":
-        return flow.recover(args.action, args.revision, args.reason)
+        return flow.recover(args.action, args.revision, args.reason, args.managed)
     raise Stop(f"Unknown command: {cmd}")
 
 
 def main():
     args = parser().parse_args()
     try:
+        if args.command in ("preview", "publish"):
+            args.content = sys.stdin.buffer.read().decode("utf-8")
         repo = Repository()
         with repo.locked():
             result = dispatch(repo, args)

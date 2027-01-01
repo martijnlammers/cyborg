@@ -5,6 +5,15 @@ description: Explore an idea through conversation or directly capture a clear re
 
 # Workshop Discover
 
+**Default: standalone.** For `/workshop-discover`, talk directly to the
+user without manager labels. Skip the next paragraph unless Workshop
+Manager explicitly delegated this assignment in the current turn.
+
+On a [managed handoff](../workshop/SKILL.md#managed-handoff), return the
+open discovery question, exact draft awaiting approval, blocker or saved
+initiative and branch to Workshop Manager. Label even a first question
+**Discover → Workshop Manager** and stop. Do not start refinement.
+
 ## Understand the request
 
 Start with the user's comments, pasted text or referenced material. Read
@@ -67,12 +76,16 @@ prepare one local branch for the entire initiative. Never switch branches
 during exploration, drafting or revision.
 
 **CLI installation** (`.agents/skills/.workshop.json` present): use the
-engine instead of the manual Git and save steps below. Put the exact approved
-intent in a private temporary file outside the repository. Run
-`workshop new "<title>" --intent <file> --base <expected-base>` with
-`--jira <KEY>` only for a single primary ticket. Pass arguments literally,
-not as shell fragments. Remove the temporary file, report the result and
-stop. Never fall back to manual changes if the CLI is missing or fails.
+engine instead of the manual Git and save steps below. Before displaying
+each draft, send its exact UTF-8 Markdown on stdin to
+`workshop preview intent --title "<title>" --base <expected-base>`. Keep the
+returned `approval` fingerprint in conversation. Only after explicit approval
+of that draft, send identical bytes to `workshop publish intent --title "<title>"
+--base <expected-base> --approval <fingerprint>`. For explicit direct capture,
+preview and publish the requested text immediately. Include `--jira <KEY>` on
+both commands only for a single primary ticket. Pass arguments literally.
+Never create a draft file. On mismatch, preview and show the new draft for
+fresh approval. Report failures without falling back to manual writes.
 
 1. Work from the Git repository root. Use the current checked-out branch
    as the base only if it has a commit and matches any user or project
