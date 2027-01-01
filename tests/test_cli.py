@@ -515,9 +515,20 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.assertIn("clean worktree", self.cli(*args, code=2))
         dirty.unlink()
         self.assertEqual(self.cli(*args)["branch"], "workshop/PROJ-42-export-2")
-        self.git("switch", "-q", "main")
+        self.git("switch", "-q", "workshop/PROJ-42-export")
         self.assertIn("Expected one initiative", self.cli("status", code=2))
         self.assertIn("Expected one initiative", self.cli("next", code=2))
+
+    def test_discovery_on_base_branch_with_previous_initiative(self):
+        previous = self.cli("new", "Export", "--intent", self.intent)
+        self.git("switch", "-q", "main")
+        before = self.specification_snapshot()
+        self.assertIsNone(
+            self.assert_route("discover", "workshop-discover", True)["initiative"]
+        )
+        self.assertEqual(self.specification_snapshot(), before)
+        self.git("switch", "-q", previous["branch"])
+        self.assertEqual(self.cli("status")["slug"], previous["slug"])
 
     def test_dependent_approval_and_cycle(self):
         self.setup_plan()

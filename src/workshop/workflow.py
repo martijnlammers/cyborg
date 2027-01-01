@@ -49,8 +49,11 @@ def workflow_status(repo, *, feedback=False):
     if (
         repo.branch
         and not repo.branch.startswith("workshop/")
-        and not any(repo.records())
-        and not any(repo.folder.glob("*/intent.md"))
+        and not any(record["branch"] == repo.branch for record in repo.records())
+        and not any(
+            not path.with_name("state.json").is_file()
+            for path in repo.folder.glob("*/intent.md")
+        )
     ):
         return {
             "slug": None,
@@ -62,7 +65,7 @@ def workflow_status(repo, *, feedback=False):
                 PLANNERS["intent"],
                 "discover",
                 True,
-                "No initiative exists in this checkout.",
+                "No initiative exists on the current branch.",
                 after_approval=FOLLOWING["intent"],
             ),
         }

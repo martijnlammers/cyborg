@@ -49,7 +49,9 @@ revisions, validation problems and the next action. `workshop history` shows
 the recorded events. `workshop next` returns just the `decision` object from
 `workshop status`: initiative, phase, specialist, action, `requires_human_input`,
 reason and applicable milestone/task IDs. Both commands use the same routing
-logic. A missing document needs drafting, not approval. Stop on errors or
+logic. On a base branch such as `main`, both commands offer discovery even
+when the checkout contains initiatives from other branches.
+A missing document needs drafting, not approval. Stop on errors or
 blocked decisions rather than guessing the next specialist. For example:
 
 ```sh
