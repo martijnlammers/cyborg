@@ -31,6 +31,11 @@ and use it as the starting point for revisions.
 
 ## Discuss the approach
 
+Start with one milestone for the requested outcome. Keep optional
+improvements separate. Split only when a dependency, risk, independently
+deliverable outcome or human decision warrants a boundary. Explain why
+each split matters; separate implementation steps alone are not a reason.
+
 Work backward from the outcome to identify technical prerequisites even
 when `intent.md` doesn't mention them. For each prerequisite, check what
 the environment already provides and which decisions would change the

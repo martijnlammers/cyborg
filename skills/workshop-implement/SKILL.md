@@ -120,7 +120,10 @@ resume outstanding findings and stop if the five rounds are exhausted.
    type safety and unrelated behaviour. Avoid speculative abstractions, new
    dependencies, unrelated cleanup and configuration without a concrete need.
    Update directly affected documentation.
-3. **Verify and simplify.** Rerun the acceptance checks. Never weaken a
+3. **Verify and simplify.** Use targeted checks while iterating. Where
+   permitted, use one current result for all scenarios it proves rather
+   than repeating the same run. Repeat affected checks when inputs change.
+   Reuse never replaces required fresh runs. Never weaken a
    criterion or substitute a proxy for the required outcome. Remove needless
    code and review the diff for regressions and scope creep. After the last
    edit, rerun the task's scenarios, relevant regressions and applicable
