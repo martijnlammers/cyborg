@@ -5,6 +5,17 @@ description: Turn code or PR feedback into approved ast-grep rules or shared .wo
 
 # Workshop Quality Assurance
 
+**Default: standalone.** Direct `/workshop-quality-assurance` coordinates
+policy review and repairs itself. Ignore all manager instructions below
+unless Workshop Manager explicitly delegated this assignment in the
+current turn. CLI policy controls apply in either mode.
+
+On a [managed handoff](../workshop/SKILL.md#managed-handoff), return the
+policy question, proposal, blocker or validated revision and selected
+milestone to Workshop Manager. Return sweep evidence and confirmed repair
+scope there instead of dispatching Review Implementation or Implement.
+Never substitute a handoff for human policy approval.
+
 ## Understand the feedback
 
 Start with the user's comments, supplied review feedback or a specific PR
@@ -56,6 +67,9 @@ tools; never silently substitute a weaker rule.
 ## Apply and verify
 
 Apply only the approved policy changes, preserving unrelated content.
+Compare the saved content with the displayed proposal, including punctuation
+and whitespace. If it differs, stop before recording approval. Show the
+actual text and digest for a fresh decision; do not transfer consent.
 Create the standards file only when needed. For a written standard, check
 both examples against its wording and check for conflicts.
 
@@ -95,12 +109,19 @@ but only this milestone may be reopened or repaired. Use the same policy
 revision and original milestone baseline throughout the following loop:
 
 For an initiative with `state.json`, check `workshop status` for the
-intended slug. Have the human record the validated policy revision with
+intended slug. In managed mode, after explicit human approval of the
+displayed validated policy, record that exact digest on the user's behalf.
+Otherwise have the human record the validated policy revision with
 `workshop approve policy <policy-digest>`. Start the selected milestone
 with `workshop policy-review <NN>` once. Run `workshop baseline` and
 `workshop verify` before the first sweep. Report failing checks to the
 reviewer; they may require repairs but cannot pass. Use the same active
 sweep after repairs and verify again. Never override a CLI rejection.
+
+In managed mode report **Quality Assurance → Workshop Manager** with the
+required review or repair. End only the QA role: in the same turn the
+manager refreshes the CLI decision and announces the next handoff. Only
+standalone Quality Assurance invokes the other specialists.
 
 1. Invoke [Review Implementation](../workshop-review-implementation/SKILL.md)
    in **milestone policy review** mode with the approved rule changes, slug

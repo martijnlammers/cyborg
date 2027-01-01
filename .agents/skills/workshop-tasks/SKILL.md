@@ -5,6 +5,19 @@ description: Turn Workshop milestones.md into measurable tasks with ATDD accepta
 
 # Workshop Tasks
 
+**Default: standalone.** Reply directly to the user or calling specialist.
+Skip the next paragraph unless Workshop Manager explicitly delegated this
+assignment in the current turn.
+
+On a [managed handoff](../workshop/SKILL.md#managed-handoff), return the
+acceptance question, complete draft awaiting approval, blocker or published
+task IDs and revision as **Tasks → Workshop Manager** and stop. This
+replaces direct reporting to Unblock during recovery. Do not start review.
+For `recover_tasks`, reassess only the candidate. After a successful
+assessment, even if unchanged, record `workshop recover tasks
+<candidate_revisions.tasks> --reason "<result>"` using fresh status.
+Return to the manager's guarded next decision in the same turn.
+
 ## Understand the milestones
 
 Read `.workshop/<slug>/milestones.md` using the supplied slug or plan path.
@@ -82,9 +95,14 @@ For an initiative with `state.json`, check `workshop status` for the
 correct slug and approved architecture. For new documents use
 `workshop template tasks --milestone <NN> --count <N>`. Follow the exact example syntax,
 including the Source line. Declare prerequisites as an optional task field
-`  - Depends on: M01-T01, M01-T02`. After saving, show the human
-`workshop approve tasks <revision>` using the current tasks revision from
-status. Never approve on their behalf. In recovery use only the candidate
+`  - Depends on: M01-T01, M01-T02`. Before displaying each draft, send a
+UTF-8 JSON object mapping every milestone number to its full Markdown
+(`{"01":"...","02":"..."}`) on stdin to `workshop preview tasks`. Include
+unchanged files verbatim. Keep the returned `approval` fingerprint in
+conversation. After explicit approval, save only via
+`workshop publish tasks --approval <fingerprint>` with the same input.
+Never write drafts to disk or bypass errors. If content or context changes,
+preview and show the draft again for fresh approval. In recovery use only the candidate
 directory from status, preserving existing milestone and task IDs.
 
 Show all proposed files in chat, including their paths. Use one

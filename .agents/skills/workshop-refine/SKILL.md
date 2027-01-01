@@ -5,6 +5,19 @@ description: Turn a Workshop intent.md into ordered technical milestones through
 
 # Workshop Refine
 
+**Default: standalone.** Reply directly to the user or calling specialist.
+Skip the next paragraph unless Workshop Manager explicitly delegated this
+assignment in the current turn.
+
+On a [managed handoff](../workshop/SKILL.md#managed-handoff), return the
+technical question, exact plan awaiting approval, blocker or saved plan
+revision as **Refine → Workshop Manager** and stop. This also replaces
+direct reporting to Unblock during recovery.
+For `recover_milestones`, reassess only the candidate. After a successful
+assessment, even if unchanged, record `workshop recover milestones
+<candidate_revisions.milestones> --reason "<result>"` using fresh status.
+Return to the manager's guarded next decision in the same turn.
+
 ## Understand the intent
 
 Read `.workshop/<slug>/intent.md` using the supplied slug or intent path.
@@ -68,10 +81,13 @@ a new managed node using a dedicated account and key:
 
 For an initiative with `state.json`, check `workshop status` for the
 correct slug and approved intent. For new plans use `workshop template milestones --count <N>`.
-Use consecutive `1. Title` lines starting
-at 1. After saving, show the user the `workshop approve milestones <revision>`
-command using the current milestones revision from status. Only the human
-records approval. In recovery, edit only the candidate returned by status,
+Use consecutive `1. Title` lines starting at 1. Before displaying each draft,
+send its exact UTF-8 Markdown on stdin to `workshop preview milestones`.
+Keep the returned `approval` fingerprint in conversation. After explicit
+approval, save only via `workshop publish milestones --approval <fingerprint>`
+with identical stdin. Never write drafts to disk or bypass errors. If content
+or context changes, preview and show the draft again for fresh approval.
+In recovery, edit only the candidate returned by status instead,
 without changing existing IDs. Never manually edit engine records.
 
 **Recovery exception:** Only when [Unblock](../workshop-unblock/SKILL.md)

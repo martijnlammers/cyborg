@@ -5,6 +5,20 @@ description: Implement one reviewed Workshop milestone with minimal, maintainabl
 
 # Workshop Implement
 
+**Default: standalone.** Direct `/workshop-implement` coordinates review
+and recovery itself. Ignore all manager instructions below unless Workshop
+Manager explicitly delegated this assignment in the current turn.
+`state.json` means CLI controls apply, not that a manager is present.
+
+On a [managed handoff](../workshop/SKILL.md#managed-handoff), work only on
+the assigned task or policy repair. Return the baseline, changes, verification
+run and scenario evidence to Workshop Manager **instead of invoking review
+or starting another task**. Return missing approvals, review prerequisites
+and recorded blockers there instead of calling other specialists. Awaiting
+review is not a pass, a technical blocker or milestone completion.
+This return is an interim chat update, not the final answer. In the
+same turn switch back to Workshop Manager for the guarded CLI decision.
+
 Work as a senior software engineer. Prefer the smallest clear change that
 meets the agreed behaviour. Optimize for ease of maintenance, not line count.
 
@@ -16,14 +30,21 @@ manual task selection, baseline bookkeeping and state changes below:
 - Check `workshop status` for the correct slug, approvals and next action.
   Resolve missing reviews as described below. Never register or weaken
   checks yourself. Stop on mismatches or unavailable controls.
+- If `workshop next` requests authorization, run `workshop authorize <NN>`
+  only on explicit user instruction to implement that milestone. A Ready
+  specification alone is not permission. Never expand an authorized scope.
 - Use `workshop start <NN>` for each new task in the selected milestone.
+  Pass only the milestone number, never a task ID.
   Resume an existing execution from status instead of starting it again.
   For policy remediation use the existing policy sweep and only reopened IDs.
-  Run `workshop baseline` before editing when requested. Investigate a failing
+  Before the first edit confirm `active.baseline` exists. If absent run
+  `workshop baseline` first; an ad hoc command is not a baseline. Investigate a failing
   baseline; a missing tool or broken setup is not an expected test failure.
 - Run `workshop verify` after implementation and each repair. Supply the
   run ID and redacted scenario evidence to the reviewer. Never claim a
-  pass for a failed check. Continue only after the CLI records the pass.
+  digest proves the expected output: check the corresponding numbered log
+  in the worktree Git metadata under `workshop/runs/<id>/` when needed.
+  A failed check cannot pass. Continue only after the CLI records the pass.
   Stop when the selected milestone is complete, even if status lists another.
 - For technical blockers run `workshop block --reason "<redacted evidence>"`
   before Unblock. Never edit engine records, task boxes or histories by hand.
@@ -52,7 +73,8 @@ If the target is ambiguous, explain why and stop. For a blocked prerequisite,
 follow **Handle blockers** rather than switching milestones.
 
 Require a **Ready** verdict for the current specifications. If no matching
-review is available or the specifications changed, run
+review is available or the specifications changed, return that prerequisite
+to the manager in managed mode. Only in standalone mode run
 [Workshop Review Specs](../workshop-review-specs/SKILL.md) before editing.
 If review is unavailable or not Ready, report the blocker and stop.
 Follow applicable architectural decisions and supply evidence for their
@@ -74,8 +96,9 @@ violations even if existing behaviour already passes. Reproduce the policy
 failure and rerun the relevant static checks and all milestone scenarios
 after the fixes.
 
-Instead of step 4 and the ordinary per-task review budget, return changes
-and fresh evidence to Quality Assurance for the next milestone policy
+In managed mode return repair results or blockers to Workshop Manager and
+stop. Otherwise, instead of step 4 and the ordinary per-task review budget,
+return changes and fresh evidence to Quality Assurance for the next milestone policy
 review. Do not start a nested loop, check boxes, change the specification
 or advance to other work. Return blockers directly to Quality Assurance.
 
@@ -107,7 +130,10 @@ resume outstanding findings and stop if the five rounds are exhausted.
    repository root. Report findings and any gaps in coverage separately.
    Before the last task's review,
    rerun all milestone scenarios, including previously checked tasks.
-4. **Review:** Invoke [Review Implementation](../workshop-review-implementation/SKILL.md)
+4. **Review:** For a managed assignment, report **Implement → Workshop
+   Manager** with the evidence from steps 1-3. End only the Implement role;
+   the manager must now run `workshop next --since <pre-handoff-progress>`.
+   Standalone only: invoke [Review Implementation](../workshop-review-implementation/SKILL.md)
    with the slug, milestone, task ID, original baseline, complete change
    and fresh redacted acceptance evidence. On **Changes needed** before
    round five, fix only mandatory findings, verify again and resubmit the
@@ -120,9 +146,14 @@ If reviewing under Unblock, return the escalation to that coordinator.
 
 ## Handle blockers
 
+Missing tool permissions are not specification defects. On a denied edit,
+stop and report the required access to the caller. Do not try alternative
+write tools, record a technical blocker or spend a recovery attempt.
+
 Fix ordinary code or test setup defects within scope. If a technical constraint
-or contradiction prevents meeting the specification, pause implementation and
-invoke [Unblock](../workshop-unblock/SKILL.md) with the slug, milestone, task
+or contradiction prevents meeting the specification, pause implementation.
+In managed mode return the recorded blocker to Workshop Manager and stop.
+Otherwise invoke [Unblock](../workshop-unblock/SKILL.md) with the slug, milestone, task
 IDs, failed action, expected and observed results, partial work and remaining
 checks. Do not rewrite requirements or weaken tests. If Unblock is unavailable,
 report the blocker and stop.
@@ -132,7 +163,7 @@ milestone from a fresh baseline. Return the result and evidence directly to
 the coordinator, even if blocked again. Never launch a nested recovery or
 repeat the work after the coordinator returns.
 
-## Report the milestone
+## Report the standalone milestone
 
 Report the milestone, changes and verification results in chat. For each
 task ID give the expected and observed behaviour, reproducible commands or
