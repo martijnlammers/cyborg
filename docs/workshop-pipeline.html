@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workshop pipeline</title>
+<style>
+  body { margin: 0; background: #eef3f9; color: #334155; font: 16px/1.5 system-ui, sans-serif }
+  main { max-width: 1220px; margin: auto }
+  header { position: sticky; top: 0; z-index: 1; background: #fff; border-bottom: 1px solid #cbd5e1;
+           padding: 12px 20px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px }
+  button, a { color: #1e40af; font: inherit }
+  button { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 12px; cursor: pointer }
+  #status { flex: 1 1 300px }
+  .canvas { overflow-x: auto }
+  svg { display: block; width: 100%; min-width: 940px; height: auto }
+  [data-skill], [data-node] { cursor: pointer; scroll-margin-top: 140px }
+  [role="button"]:is(:focus-visible, .active) :is(rect, polygon) { stroke: #38bdf8; stroke-width: 4 }
+  .dim { opacity: .24 }
+  .phases { display: grid; gap: 16px; margin: 0 16px 24px }
+  @media (min-width: 900px) {
+    .phases { grid-template-columns: 356fr 398fr 402fr }
+    .phases section { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0 }
+  }
+  .phases section { min-width: 0; background: white; border: 1px solid #cbd5e1; border-radius: 14px; padding: 20px }
+  .phases h2 { margin: 0; font-size: 17px; color: #0f2746 }
+  .phases footer { border-top: 1px solid #cbd5e1; padding-top: 16px; font-size: 14px }
+  .phases h3 { margin: 0 0 8px; font-size: 15px; color: #0f2746 }
+  .phases dl { margin: 0 }
+  .phases dt { margin-top: 10px; font-weight: 600; color: #1e40af; overflow-wrap: anywhere }
+  .phases dd { margin: 2px 0 0 }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <span id="status" aria-live="polite">Hover or focus Input or a skill to trace it. Select to pin.</span>
+  <a id="guide" hidden>Skill instructions</a>
+  <button type="button" id="reset">Show all</button>
+  <a href="workshop-pipeline.svg" download>Download SVG</a>
+</header>
+<div class="canvas">
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="1211" viewBox="0 0 1220 1211" role="img" aria-labelledby="title desc">
+  <title id="title">Workshop pipeline</title>
+  <desc id="desc">Specification leads to autonomous implementation of one milestone. After feedback and policy approval, the reviewer rechecks that milestone, reopens affected tasks and verifies repairs.</desc>
+  <defs>
+    <marker id="junction" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="4" refY="4">
+      <circle cx="4" cy="4" r="3.5" fill="#64748b"/>
+    </marker>
+    <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="14" refX="10" refY="7" orient="auto">
+      <path d="M4 2L10 7L4 12" stroke="#64748b"/>
+    </marker>
+    <marker id="green" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="14" refX="10" refY="7" orient="auto">
+      <path d="M4 2L10 7L4 12" stroke="#15803d"/>
+    </marker>
+    <marker id="red" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="14" refX="10" refY="7" orient="auto">
+      <path d="M4 2L10 7L4 12" stroke="#c53030"/>
+    </marker>
+    <style>
+      text { font: 16px sans-serif; fill: #334155 }
+      .panel { fill: #fff; stroke: #cbd5e1 }
+      .heading { font-size: 17px; font-weight: bold; fill: #0f2746 }
+      .center { text-anchor: middle }
+      .skill { fill: #1e40af }
+      .input { fill: #fef3c7; stroke: #d97706 }
+      .end { fill: #dcfce7; stroke: #15803d }
+      .name { fill: white; font: bold 16px monospace }
+      [data-skill="review-implementation"] .name { font-size: 13.5px }
+      .detail { fill: #eff6ff }
+      .pass { fill: #166534; font-weight: bold }
+      .fail { fill: #b91c1c; font-weight: bold }
+      .human { fill: #92400e; font-weight: bold }
+      marker path, .flow, .ok, .retry { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+      .flow { stroke: #64748b; marker-end: url(#arrow) }
+      .split { stroke: #64748b; stroke-width: 2; marker-end: url(#junction) }
+      .ok { stroke: #15803d; marker-end: url(#green) }
+      .retry { stroke: #c53030; marker-end: url(#red) }
+      .stage { stroke-width: 2.5; stroke-dasharray: 8 5 }
+    </style>
+  </defs>
+  <rect width="1220" height="1211" rx="16" fill="#eef3f9"/>
+  <text x="26" y="40" class="heading">Workshop pipeline</text>
+  <g transform="translate(245 34)">
+    <rect class="skill" y="-8" width="24" height="16"/><text x="32" y="5">Skill</text>
+    <polygon class="input" points="100,-8 124,-8 118,8 94,8"/><text x="132" y="5">Input</text>
+    <path class="split" d="M218 -10V0"/><path d="M218 10V0H232" fill="none" stroke="#64748b" stroke-width="2"/><text x="242" y="5">Junction</text>
+    <ellipse class="end" cx="361" rx="16" ry="9"/><text x="385" y="5">Complete</text>
+    <path class="ok" d="M490 0h28"/><text x="528" y="5">Proceed</text>
+    <path class="retry" d="M615 0h28"/><text x="653" y="5">Rework</text>
+    <path class="flow stage" d="M763 0h34"/><text x="806" y="5">Stage transition</text>
+  </g>
+  <rect class="panel" x="16" y="66" width="356" height="1129" rx="14"/>
+  <rect class="panel" x="388" y="66" width="398" height="1129" rx="14"/>
+  <rect class="panel" x="802" y="66" width="402" height="1129" rx="14"/>
+
+  <g class="center">
+    <text class="heading" x="194" y="105">Pre-implementation specification</text>
+    <g data-node="input" data-for="discover">
+      <polygon class="input" points="58,116 350,116 330,170 38,170"/>
+      <text class="human" x="194" y="138">Input</text>
+      <text x="194" y="159" style="font-size:15px">Idea, Jira ticket or Confluence page</text>
+    </g>
+    <g data-for="input discover">
+      <path class="flow" d="M194 170V221"/>
+    </g>
+    <g data-skill="discover" data-for="input">
+      <rect class="skill" x="61" y="227" width="266" height="70"/>
+      <text class="name" x="194" y="255">/workshop-discover</text>
+      <text class="detail" x="194" y="279">Explore the desired outcome</text>
+    </g>
+    <g data-for="discover">
+      <path class="retry" d="M194 347H350Q358 347 358 339V151Q358 143 350 143H346"/>
+      <text class="fail" x="272" y="337">Revise</text>
+    </g>
+    <g data-for="discover refine">
+      <path class="ok" d="M194 347V425"/>
+      <path class="split" d="M194 297V347"/>
+      <text class="pass" x="135" y="391">Approve</text>
+      <text x="267" y="391">Save intent.md</text>
+    </g>
+    <g data-skill="refine" data-for="unblock">
+    <rect class="skill" x="61" y="431" width="266" height="70"/>
+    <text class="name" x="194" y="459">/workshop-refine</text>
+    <text class="detail" x="194" y="483">Define technical milestones</text>
+    </g>
+    <g data-for="refine">
+    <path class="retry" d="M194 551H350Q358 551 358 543V474Q358 466 350 466H333"/>
+    <text class="fail" x="272" y="541">Revise</text>
+    </g>
+    <g data-for="refine architect">
+    <path class="ok" d="M194 551V598"/>
+    <path class="split" d="M194 501V551"/>
+    <text class="pass" x="135" y="582">Approve</text>
+    </g>
+    <g data-skill="architect">
+    <rect class="skill" x="61" y="604" width="266" height="70"/>
+    <text class="name" x="194" y="632">/workshop-architect</text>
+    <text class="detail" x="194" y="656">Assess design and scalability</text>
+    </g>
+    <g data-for="architect">
+    <path class="retry" d="M194 724H350Q358 724 358 716V647Q358 639 350 639H333"/>
+    <text class="fail" x="272" y="714">Revise</text>
+    </g>
+    <g data-for="architect tasks">
+    <path class="ok" d="M194 724V771"/>
+    <path class="split" d="M194 674V724"/>
+    <text class="pass" x="135" y="755">Approve</text>
+    </g>
+    <g data-skill="tasks">
+    <rect class="skill" x="61" y="777" width="266" height="70"/>
+    <text class="name" x="194" y="805">/workshop-tasks</text>
+    <text class="detail" x="194" y="829">Define acceptance criteria</text>
+    </g>
+    <g data-for="tasks">
+    <path class="retry" d="M194 897H350Q358 897 358 889V820Q358 812 350 812H333"/>
+    <text class="fail" x="272" y="887">Revise</text>
+    </g>
+    <g data-for="tasks review-specs">
+    <path class="ok" d="M194 897V944"/>
+    <path class="split" d="M194 847V897"/>
+    <text class="pass" x="135" y="928">Approve</text>
+    </g>
+    <g data-skill="review-specs">
+    <rect class="skill" x="61" y="950" width="266" height="70"/>
+    <text class="name" x="194" y="978">/workshop-review-specs</text>
+    <text class="detail" x="194" y="1002">Check specification coverage</text>
+    </g>
+    <g data-for="review-specs refine architect tasks">
+    <path class="retry" d="M194 1070H49Q41 1070 41 1062V474Q41 467 48 467H55"/>
+    <path class="retry" d="M41 639H55"/>
+    <path class="retry" d="M41 812H55"/>
+    <text class="fail" x="117" y="1060">Reject</text>
+    </g>
+    <g data-for="review-specs implement">
+    <path class="ok" d="M194 1070V1119"/>
+    <path class="split" d="M194 1020V1070"/>
+    <text class="pass" x="236" y="1101">Pass</text>
+    <polygon class="input" points="71,1125 337,1125 317,1175 51,1175"/>
+    <text class="human" x="194" y="1156">Select one milestone</text>
+    <path class="flow stage" d="M327 1150H370Q380 1150 380 1140V494Q380 484 390 484H444"/>
+    </g>
+  </g>
+
+  <g class="center">
+    <text class="heading" x="587" y="105">Autonomous implementation</text>
+    <g data-skill="unblock">
+      <rect class="skill" x="450" y="286" width="274" height="84"/>
+      <text class="name" x="587" y="310">/workshop-unblock</text>
+      <text class="detail" x="587" y="334">Resolve technical blockers by</text>
+      <text class="detail" x="587" y="356">performing an automated replan</text>
+    </g>
+    <g data-for="unblock refine">
+      <path class="retry stage" d="M568 370V413Q568 423 558 423H390Q380 423 380 433V438Q380 448 370 448H333"/>
+      <text class="fail" x="480" y="413">Revise</text>
+    </g>
+    <g data-for="implement unblock">
+      <path class="retry" d="M587 450V376"/>
+      <text class="fail" x="635" y="415">Blocked</text>
+    </g>
+    <g data-skill="implement" transform="translate(0 316)">
+    <rect class="skill" x="450" y="134" width="274" height="96"/>
+    <text class="name" x="587" y="175">/workshop-implement</text>
+    <text class="detail" x="587" y="199">Implement the next task</text>
+    </g>
+    <g data-for="implement review-implementation" transform="translate(0 316)">
+    <path class="ok" d="M587 230V254"/>
+    <text class="pass" x="625" y="251">Done</text>
+    </g>
+    <g data-skill="review-implementation" data-for="quality-assurance" transform="translate(0 286)">
+    <rect class="skill" x="450" y="290" width="274" height="96"/>
+    <text class="name" x="587" y="331">/workshop-review-implementation</text>
+    <text class="detail" x="587" y="355">Verify correctness and quality</text>
+    </g>
+    <g data-for="implement review-implementation" transform="translate(0 316)">
+    <path class="retry" d="M587 406H441Q435 406 435 400V215Q435 209 441 209H444"/>
+    <text class="fail" x="510" y="396">Reject</text>
+    <path class="ok" d="M587 406V450"/>
+    <path class="split" d="M587 356V406"/>
+    <text class="pass" x="550" y="437">Pass</text>
+    <rect x="450" y="456" width="274" height="44" fill="#dcfce7"/>
+    <text class="pass" x="587" y="484">CLI checks off task</text>
+    <path class="flow" d="M587 550H414Q405 550 405 541V197Q405 188 414 188H444"/>
+    <text x="503" y="540">Next task</text>
+    <path class="ok" d="M587 550V594"/>
+    <path class="split" d="M587 500V550"/>
+    <text class="pass" x="642" y="581">Last task</text>
+    <ellipse class="end" cx="587" cy="622" rx="134" ry="22"/>
+    <text class="pass" x="587" y="628">Milestone complete</text>
+    </g>
+  </g>
+
+  <g class="center">
+    <text class="heading" x="1003" y="105">Post-implementation quality gates</text>
+    <g data-node="feedback" data-for="quality-assurance">
+      <polygon class="input" points="867,116 1159,116 1139,170 847,170"/>
+      <text class="human" x="1003" y="138">Input</text>
+      <text x="1003" y="159" style="font-size:15px">Code feedback or PR comments</text>
+    </g>
+    <path data-for="feedback quality-assurance" class="flow" d="M1003 170V188"/>
+    <g data-skill="quality-assurance" data-for="feedback">
+      <rect class="skill" x="855" y="194" width="296" height="96"/>
+      <text class="name" x="1003" y="222">/workshop-quality-assurance</text>
+      <text class="detail" x="1003" y="247">Discuss the feedback and agree</text>
+      <text class="detail" x="1003" y="270">on a shared coding standard</text>
+    </g>
+    <g data-for="quality-assurance">
+      <path class="retry" d="M1003 347H1176Q1184 347 1184 339V240Q1184 232 1176 232H1157"/>
+      <text class="fail" x="1093" y="337">Revise</text>
+    </g>
+    <g data-for="quality-assurance review-implementation">
+      <path class="ok" d="M1003 347V414"/>
+      <path class="split" d="M1003 290V347"/>
+      <text class="pass" x="913" y="389">Approve</text>
+      <rect x="855" y="420" width="296" height="68" fill="#dcfce7"/>
+      <text class="pass" x="1003" y="447">Apply and validate rules</text>
+      <text x="1003" y="473">standards.md or ast-grep</text>
+      <path class="flow stage" d="M1003 488V614Q1003 624 993 624H730"/>
+      <text x="900" y="583">Recheck the</text>
+      <text x="900" y="606">selected milestone</text>
+    </g>
+  </g>
+</svg>
+</div>
+<div class="phases">
+  <section>
+    <div>
+    <h2>1. Pre-implementation specification</h2>
+    <p>Start with the outcome you need. Approve the brief, delivery plan,
+      design and acceptance checks for each milestone.</p>
+    <p><strong>Before implementation:</strong> Review Specs checks whether passing every task
+      would prove the original request. Resolve gaps or clarify missing information
+      before selecting one milestone.</p>
+    </div>
+    <footer>
+      <h3>Specification artifacts</h3>
+      Inside <code>.workshop/&lt;slug&gt;/</code>:
+      <dl>
+        <dt><code>intent.md</code></dt>
+        <dd>Desired outcome and constraints.</dd>
+        <dt><code>milestones.md</code></dt>
+        <dd>Ordered delivery plan.</dd>
+        <dt><code>architecture.md</code></dt>
+        <dd>Design decisions and rationale.</dd>
+        <dt><code>milestones/&lt;NN&gt;/tasks.md</code></dt>
+        <dd>Acceptance checks and required evidence for one milestone.</dd>
+      </dl>
+    </footer>
+  </section>
+  <section>
+    <div>
+    <h2>2. Autonomous implementation</h2>
+    <p>Implement works through one milestone, task by task. The CLI checks off
+      a task only after a reviewer passes the verified change.</p>
+    <p><strong>Recovery:</strong> Unblock can revise affected specifications without new
+      approvals, preserving the original intent. Work resumes only after a fresh
+      specification review passes.</p>
+    <p>Work returns to you if a review is incomplete or no viable alternative remains.
+      The limits are five review rounds per task and five recovery attempts per blocker.</p>
+    </div>
+    <footer>
+      <h3>Implementation artifacts</h3>
+      Inside <code>.workshop/&lt;slug&gt;/</code>:
+      <dl>
+        <dt><code>milestones/&lt;NN&gt;/tasks.md</code></dt>
+        <dd>Task completion recorded by the reviewer.</dd>
+        <dt><code>milestones/&lt;NN&gt;/<wbr>reviews/&lt;task-id&gt;.md</code></dt>
+        <dd>Evidence and findings for each review round.</dd>
+        <dt><code>state.json</code></dt>
+        <dd>Approvals, progress, evidence references and retry budgets.</dd>
+        <dt><code>candidates/&lt;blocker&gt;-&lt;attempt&gt;/</code></dt>
+        <dd>Proposed specifications awaiting recovery review.</dd>
+        <dt><code>blockers/&lt;NNN&gt;.md</code></dt>
+        <dd>Recovery attempts for each blocker.</dd>
+        <dt>Project directories</dt>
+        <dd>Code, tests and documentation stay in their usual locations outside the initiative folder.</dd>
+      </dl>
+    </footer>
+  </section>
+  <section>
+    <div>
+    <h2>3. Post-implementation quality gates</h2>
+    <p>Discuss code feedback or PR comments with Quality Assurance. Once you agree
+      on a shared standard, QA applies and validates the approved rules.</p>
+    <p><strong>Milestone review:</strong> The reviewer checks every task in the selected
+      milestone, including completed tasks. Only confirmed violations reopen tasks.
+      After repairs, the reviewer checks the whole milestone again with fresh evidence.</p>
+    <p>Work returns to you if validation fails, review is incomplete or the milestone
+      has not passed after five rounds for that policy revision.</p>
+    </div>
+    <footer>
+      <h3>Quality artifacts</h3>
+      From the repository root:
+      <dl>
+        <dt><code>.workshop/standards.md</code></dt>
+        <dd>Approved engineering standards shared across initiatives.</dd>
+        <dt><code>.workshop/ast-grep/</code></dt>
+        <dd>Shared <code>sgconfig.yml</code>, <code>rules/</code> and <code>tests/</code>
+          with fixtures and snapshots. Existing project checks run separately.</dd>
+        <dt><code>.workshop/&lt;slug&gt;/<wbr>milestones/&lt;NN&gt;/</code></dt>
+        <dd>Reopened tasks appear in <code>tasks.md</code>. Policy reviews append to the existing
+          <code>reviews/&lt;task-id&gt;.md</code> files.</dd>
+      </dl>
+    </footer>
+  </section>
+</div>
+</main>
+<script>
+  const diagram = document.querySelector('svg');
+  diagram.setAttribute('role', 'group');
+  const nodes = diagram.querySelectorAll('[data-skill], [data-node]');
+  const items = diagram.querySelectorAll('[data-skill], [data-node], [data-for]');
+  const nodeId = node => node?.dataset.skill ?? node?.dataset.node;
+  const statusLine = document.querySelector('#status');
+  const guide = document.querySelector('#guide');
+  const hint = statusLine.textContent;
+  let pinned = null;
+
+  function highlight(node) {
+    const id = nodeId(node);
+    for (const item of items) {
+      const related = nodeId(item) === id || item.dataset.for?.split(' ').includes(id);
+      item.classList.toggle('dim', Boolean(id && !related));
+      item.classList.toggle('active', Boolean(id && related));
+    }
+  }
+
+  function pin(selected) {
+    pinned = selected;
+    for (const node of nodes) {
+      node.setAttribute('aria-pressed', String(nodeId(node) === nodeId(selected)));
+    }
+    statusLine.textContent = selected ? `${selected.getAttribute('aria-label')} pinned. Esc to clear.` : hint;
+    guide.hidden = !selected?.dataset.skill;
+    if (!guide.hidden) guide.href = `../skills/workshop-${selected.dataset.skill}/SKILL.md`;
+    highlight(selected);
+  }
+
+  for (const node of nodes) {
+    node.setAttribute('role', 'button');
+    node.setAttribute('tabindex', '0');
+    node.setAttribute('aria-label', node.dataset.node
+      ? [...node.querySelectorAll('text')].map(text => text.textContent).join(': ')
+      : node.querySelector('text').textContent);
+    node.setAttribute('aria-pressed', 'false');
+    node.addEventListener('pointerenter', () => highlight(pinned || node));
+    node.addEventListener('pointerleave', () => highlight(pinned || diagram.querySelector(':focus-visible')));
+    node.addEventListener('focus', () => highlight(pinned || node));
+    node.addEventListener('blur', () => highlight(pinned));
+    const toggle = () => pin(nodeId(pinned) === nodeId(node) ? null : node);
+    node.addEventListener('click', toggle);
+    node.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (!event.repeat) toggle();
+      }
+    });
+  }
+  document.querySelector('#reset').addEventListener('click', () => pin(null));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') pin(null);
+  });
+</script>
+</body>
+</html>

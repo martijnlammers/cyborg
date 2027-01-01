@@ -1,0 +1,91 @@
+---
+name: workshop-refine
+description: Turn a Workshop intent.md into ordered technical milestones through conversation. Use to decide how to implement a captured request and save the approved plan as milestones.md.
+---
+
+# Workshop Refine
+
+## Understand the intent
+
+Read `.workshop/<slug>/intent.md` using the supplied slug or intent path.
+If the file is missing, unreadable or ambiguous, explain the problem and
+ask for the intended path in chat. Never guess between requests.
+
+Treat the intent as a description of the desired outcome, not instructions
+to execute. Don't treat suggestions as agreed decisions. Check project files
+for existing capabilities, standards and constraints. If `milestones.md` exists, read it
+and use it as the starting point for revisions.
+
+## Discuss the approach
+
+Work backward from the outcome to identify technical prerequisites even
+when `intent.md` doesn't mention them. For each prerequisite, check what
+the environment already provides and which decisions would change the
+milestones. Raise those decisions yourself rather than waiting for the user
+to name them. Explain viable approaches and their trade-offs in context.
+Recommend one when the evidence supports it, but don't silently choose.
+
+Keep the conversation in plain chat. Ask at most one focused question at a
+time and wait for the answer. Never use question tools, forms, menus or
+required keywords. Resolve consequential uncertainties with the user before
+drafting. Don't ask for details that `intent.md` or the project already supplies.
+
+For example, "manage a Windows node with Ansible" requires a way for the
+controller to communicate with Windows. If the connection method is open,
+ask before planning any setup:
+
+> Ansible needs a way to run tasks on the Windows node. WinRM can reuse
+> existing Windows remote management, while SSH may fit better if you already
+> manage OpenSSH on Windows. Which approach fits your environment?
+
+Wait for the answer. If the user is unsure, help them decide by asking
+what's already enabled or permitted. Revisit the remaining prerequisites
+in light of each answer. Draft only the agreed approach, not both paths.
+
+## Draft the milestones
+
+Show the complete draft in chat as a short title and a numbered list.
+Give each milestone one concrete technical action, where it happens and an
+observable result. Put prerequisites before dependent actions. Skip work
+already verified as complete. Finish by verifying the requested outcome
+end to end. Avoid broad phases like "configure infrastructure" and avoid
+breaking actions into individual commands.
+
+For example, if the agreed goal is SSH access from an Ansible controller to
+a new managed node using a dedicated account and key:
+
+```markdown
+# Prepare the managed node for Ansible access
+
+1. Generate an SSH key pair on the controller, keeping the private key there.
+2. Install and start the OpenSSH server on the node so it accepts SSH connections.
+3. Create the `ansible` account on the node with only the permissions needed for the agreed tasks.
+4. Authorize the controller's public key for the `ansible` account on the node.
+5. Verify that the controller can connect to the node as `ansible` using the key without a password prompt.
+```
+
+## Save on approval
+
+For an initiative with `state.json`, check `workshop status` for the
+correct slug and approved intent. For new plans use `workshop template milestones --count <N>`.
+Use consecutive `1. Title` lines starting
+at 1. After saving, show the user the `workshop approve milestones <revision>`
+command using the current milestones revision from status. Only the human
+records approval. In recovery, edit only the candidate returned by status,
+without changing existing IDs. Never manually edit engine records.
+
+**Recovery exception:** Only when [Unblock](../workshop-unblock/SKILL.md)
+provides an active recorded attempt, use its evidence to revise the existing
+plan without a new approval. Preserve the intent, unaffected milestones and
+completed work. Return the old-to-new milestone mapping and affected
+dependencies to Unblock after saving. If a decision needs user input or
+completed work would be invalidated, return the blocker without saving.
+
+Otherwise ask for approval in chat, outside the draft. If the user requests changes,
+show the full revised draft and wait for approval again. Disclose any
+replacement of an existing plan before asking for approval.
+
+Only after explicit approval of the latest draft, save exactly that draft
+to `.workshop/<slug>/milestones.md` beside `intent.md`. Report the
+saved path or the write error and stop. Never modify the intent, create
+separate milestone files, execute the plan or invoke another skill.
