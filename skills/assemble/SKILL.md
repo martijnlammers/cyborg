@@ -1,6 +1,6 @@
 ---
 name: assemble
-description: Deliver one atomic change from a blueprint using ATDD, independent audit and automatic fixes. Rerun for feedback.
+description: Deliver one atomic change from a blueprint using ATDD, audit and automatic fixes. Rerun for feedback.
 ---
 
 # Assemble
@@ -66,7 +66,7 @@ the proof with the audit verdict, round and resolved findings after review.
 Replace only proof for the same change; report save failures and stop.
 
 Submit work uncommitted to Examine. Every revision needs fresh verification
-and independent review. After Examine passes, checks off and commits the
+and review. After Examine passes, checks off and commits the
 change, report the commit hash, reload the same blueprint and repeat with the
 next unblocked requirement. Stop when all requirements are complete or on
 blockers, an incomplete or unresolved review, unresolved feedback, or a failed

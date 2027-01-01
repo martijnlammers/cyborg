@@ -51,7 +51,7 @@ Example: `/assemble 001`
 
 ### Examine
 
-Independently review changes, run checks, and report findings. In the Assemble
+Review changes, run checks, and report findings. In the Assemble
 workflow, Examine routes mandatory fixes back to Assemble and, after a passing
 review, checks off and commits the work without further approval. You can also
 request a review without a commit.

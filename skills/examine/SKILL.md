@@ -17,19 +17,20 @@ Use the blueprint's `.workshop/<concept-folder>` for evidence; if outside it, re
 Resume reviews in that folder, e.g. `reviews/R01.md` or `reviews/R01-R02.md`. Compare policy hashes:
 approved rule, lint config or standards changes restart the three-round cap at 1/3; fixes never reset it.
 
-1. Freeze edits. Give a fresh independent agent **One audit** with scope, IDs, evidence and round in this worktree;
-   mark incomplete if unavailable. Report verdict, proof and blockers.
+1. Freeze edits. Perform **One audit** directly or delegate it when appropriate, providing scope, IDs, evidence
+   and round in this worktree. An unavailable agent alone does not make the review incomplete.
+   Report verdict, proof and blockers.
 2. Stop for review-only requests, stale evidence, changed diffs, incomplete checks or round three without a pass; on pass, complete.
 3. Automatically route mandatory findings only to [Assemble](../assemble/SKILL.md#address-feedback); stop if unavailable.
    Escalate disputes, blockers or scope changes. After verified fixes, advance and repeat; never nest loops.
 
 ## Complete a change
 
-After an independent pass, confirm code, tests, blueprint and diff match evidence and acceptance criteria; check off
+After a review pass, confirm code, tests, blueprint and diff match evidence and acceptance criteria; check off
 only selected requirements. Commit them with the reviewed change in one Conventional Commit naming IDs; respect hooks,
 verify and record its hash. Stop if unrelated work cannot be isolated. No user approval is needed. Return pass and hash
 to Assemble; never push, open a PR, implement the next change or amend a commit. For later feedback, identify the
-requirement and commit, asking if ambiguous. Route valid fixes to Assemble and independently review with fresh evidence
+requirement and commit, asking if ambiguous. Route valid fixes to Assemble and review again with fresh evidence
 before committing revisions. A prior pass or checked box does not approve later changes.
 
 ## One audit
