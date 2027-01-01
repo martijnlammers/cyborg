@@ -20,7 +20,31 @@ npx skills update --source martijnlammers/workshop
 
 Use these in your agent's chat; invocation syntax may vary by agent.
 Questions and approvals happen in plain chat, without menus, forms or required keywords.
-Replies include a next-step hint. Brainstorm shows it until the concept is saved.
+Workshop Intake and Discover have no next-step prompts. The other skills
+include a next-step hint; Brainstorm shows it until the concept is saved.
+
+### Workshop Intake
+
+Give `/workshop-intake` a Jira ticket, a Confluence page or your own comments.
+It records what was requested in `.workshop/<slug>/intake.md` without asking
+for approval, refining the idea or starting implementation.
+
+Example: `/workshop-intake Let users export readings as CSV` could create
+`.workshop/export-readings-as-csv/intake.md`.
+
+### Discover
+
+Bring a Jira ticket, Confluence page or rough idea. Discover helps clarify
+what you need, challenges assumptions and suggests simpler approaches in
+plain chat. If it can't read a linked source, paste the relevant text.
+
+Ask for a draft when you're ready. Discover translates the discussion into
+a technical **Objective** and **Proposal** in chat. Only after you approve
+the wording does it save `initiative.md` in a new numbered `.workshop`
+folder. Discover and Brainstorm share the same ID sequence.
+
+Example: `/discover Our devices send readings faster than we can process them`
+→ discuss what should happen during bursts → "Draft the initiative" → "Looks good, save it."
 
 ### Brainstorm
 
