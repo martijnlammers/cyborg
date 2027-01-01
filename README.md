@@ -6,25 +6,33 @@ what to build; the CLI records approvals, runs checks and applies transitions.
 
 ## Install and update
 
-Install [uv](https://docs.astral.sh/uv/) and Git. From a checkout of
-Workshop, install the CLI (Python 3.11+) and initialize a target Git repository:
+### Install from GitHub
+
+Install [uv](https://docs.astral.sh/uv/) and Git. Install the CLI (Python 3.11+)
+once, then run `workshop init` in each project where you want the nine skills.
+You don't need to clone Workshop.
 
 ```sh
-uv tool install .
+uv tool install git+https://github.com/martijnlammers/workshop.git
 cd /path/to/project
 workshop init
 ```
 
-Once the package is available upstream, you can install directly with
-`uv tool install git+https://github.com/martijnlammers/workshop.git`.
-To update from a refreshed local checkout and then refresh each project's
-copies, run:
+### Update
+
+Upgrade the CLI once, then run `workshop update` in each initialized project
+to refresh its installed skills.
 
 ```sh
-uv tool install --reinstall /path/to/workshop
+uv tool upgrade workshop-cli
 cd /path/to/project
 workshop update
 ```
+
+For local development, use `uv tool install /path/to/workshop` instead of
+the GitHub install command. To reinstall from that checkout, run
+`uv tool install --reinstall /path/to/workshop`, then `workshop update`
+in each project.
 
 The installer tracks its own files under `.agents/skills/` and refuses to
 overwrite local edits. Commit the installed skills and `.workshop.json`
