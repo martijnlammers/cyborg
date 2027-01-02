@@ -35,6 +35,9 @@ In the same turn the manager must now run `workshop next --context --since
 <pre-handoff-progress>` and coordinate the returned action.
 On return with a candidate verdict, verify the attempt and revision
 before recording it.
+If new risk invalidates Lightweight, interrupt any open candidate with
+`workshop recover interrupt --reason "<risk>"`, then record `workshop
+escalate --reason "<risk>"` and return. Never promote in place of consent.
 Give Refine, Architect, Tasks and Review Specs only
 the candidate directory from status as the specification root. Preserve
 existing task and milestone identities, completed work and original intent.

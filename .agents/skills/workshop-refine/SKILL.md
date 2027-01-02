@@ -62,6 +62,19 @@ in light of each answer. Draft only the agreed approach, not both paths.
 
 ## Draft the milestones
 
+**Managed `define_lightweight` only:** Combine the approach and measurable
+acceptance scenario for one outcome. Apply feedback and reuse existing work.
+If it no longer fits, record `workshop escalate --reason "<risk>"` and
+return instead of forcing a combined plan.
+Send one UTF-8 JSON object to `workshop preview lightweight` with exactly
+`title`, `approach`, `Given`, `When`, `Then`, `Expected result`, `Evidence`.
+Use nonempty single-line strings. Identify the existing pattern, concrete
+check, observable result and evidence to retain. Immediately publish
+identical input with `workshop publish lightweight --approval <fingerprint>`.
+The CLI renders all three planning documents together. Return the revision
+or failure to the manager and stop. Do not run individual planning stages.
+For an essential question record `workshop clarify --reason "<question>"`.
+
 Write the draft as a short title and a numbered list.
 Lead each milestone with what it delivers. Name the action, target and
 observable result in one short line: the task file repeats it verbatim.
@@ -101,7 +114,8 @@ without changing existing IDs. Never manually edit engine records.
 **Managed `define_milestones`:** Apply review or rejection feedback from
 status, preserving intent and unaffected decisions. If clarification is
 essential, record `workshop clarify --reason "<question>"` and return the
-question. Otherwise preview and immediately publish, even if unchanged.
+question. Keep a suspended task in its original milestone and first in
+execution order. Otherwise preview and immediately publish, even if unchanged.
 Do not display the draft or ask for approval. Return the revision and
 changes to the manager and stop.
 

@@ -50,6 +50,10 @@ manual task selection, baseline bookkeeping and state changes below:
   in the worktree Git metadata under `workshop/runs/<id>/` when needed.
   A failed check cannot pass. Continue only after the CLI records the pass.
   Stop when the selected milestone is complete, even if status lists another.
+- If new risk invalidates Lightweight, stop edits, record `workshop escalate
+  --reason "<risk>"` and return. Resume only after Full review, fresh
+  proposal approval and renewed authorization. Keep the original baseline
+  and run fresh verification. Do not escalate ordinary defects.
 - For technical blockers run `workshop block --reason "<redacted evidence>"`
   before Unblock. Never edit engine records, task boxes or histories by hand.
 
