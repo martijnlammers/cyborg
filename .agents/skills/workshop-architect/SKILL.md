@@ -1,6 +1,6 @@
 ---
 name: workshop-architect
-description: Assess how approved Workshop milestones fit the existing codebase before task planning. Use to identify justified scalability and maintainability work, agree on technical decisions and save architecture.md.
+description: Assess how Workshop milestones fit the existing codebase before task planning. Use to identify justified scalability and maintainability work, agree on technical decisions and save architecture.md.
 ---
 
 # Workshop Architect
@@ -10,7 +10,7 @@ without manager labels. Skip the next paragraph unless Workshop Manager
 explicitly delegated this assignment in the current turn.
 
 On a [managed handoff](../workshop/SKILL.md#managed-handoff), return the
-design question, exact draft awaiting approval, blocker or saved decision
+design question, blocker or saved decision
 IDs and revision as **Architect → Workshop Manager** and stop. Report plan
 conflicts and recovery results there instead of to Refine or Unblock.
 For `recover_architecture`, reassess only the candidate. After a successful
@@ -34,7 +34,7 @@ what exists rather than inventing a baseline.
 
 ## Challenge the design
 
-Start with the simplest implementation of the approved milestones. Check
+Start with the simplest implementation of the current milestones. Check
 where realistic growth in data, traffic or supported variants would cause
 unbounded work, contention, duplication or coupling. Consider compatibility,
 failure handling, observability and testability where relevant. Do not
@@ -58,31 +58,42 @@ return it to [Refine](../workshop-refine/SKILL.md) before drafting.
 ## Draft and save
 
 For an initiative with `state.json`, check `workshop status` for the
-correct slug and approved milestones. For a new document use
+correct slug and current milestones. For a new document use
 `workshop template architecture --count <N>`. Include a decision ID even when
-keeping the existing design. Before displaying each draft, send its exact
-UTF-8 Markdown on stdin to `workshop preview architecture`. Keep the returned
-`approval` fingerprint in conversation. After explicit approval, save only via
-`workshop publish architecture --approval <fingerprint>` with identical stdin.
+keeping the existing design. Preview exact UTF-8 Markdown on stdin with
+`workshop preview architecture`. Publish only with
+`workshop publish architecture --approval <fingerprint>` using the returned
+fingerprint and identical stdin.
 Never write drafts to disk or bypass errors. If content or context changes,
-preview and show the draft again for fresh approval.
+preview again.
 During recovery use only the candidate directory from status instead.
 
-Show the complete `architecture.md` draft in chat:
+Preserve IDs on revisions. Lead with the decision
+and the trade-off that matters. Keep risks and open questions beside it.
+Link to optional background instead of repeating the plan or investigation.
 
-- **Current system:** relevant code references, constraints and assumptions.
 - **Decisions:** give each decision a stable ID such as `A01`, affected
   milestone numbers, the chosen approach, rationale and rejected alternatives.
+- **Current system:** only code references, constraints and assumptions
+  that explain the decision.
 - **Required work and checks:** for each decision, identify the minimum
   engineering work, dependencies, observable acceptance criteria and
   evidence that would disprove compliance. Separate optional ideas from
   requirements. If no change is needed, explain why and what must still hold.
 
-Preserve IDs on revisions. Disclose replacements, show the full revised
-draft after changes and wait for explicit approval of the latest version.
-Save only that version to `.workshop/<slug>/architecture.md`. Report the
-path or write failure and stop. Never edit other files, create tasks,
-implement changes or invoke another skill.
+Never edit other files, create tasks, implement changes or invoke another skill.
+
+**Managed `define_architecture`:** Reassess the current milestone draft
+against feedback and preserve unaffected decisions. For essential questions,
+record `workshop clarify --reason "<question>"` and return the question.
+Otherwise preview and immediately publish, even if unchanged. Do not display
+the draft or ask for approval. Return decision IDs, changes and revision
+to the manager and stop.
+
+**Standalone only:** Disclose replacements and show the complete draft in
+chat after each preview. Save to `.workshop/<slug>/architecture.md` only
+after explicit approval of the latest preview. Report the path or write
+failure and stop.
 
 **Recovery exception:** Only for an active recorded [Unblock](../workshop-unblock/SKILL.md)
 attempt, recheck the revised plan against the blocker evidence and existing

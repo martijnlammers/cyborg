@@ -28,6 +28,8 @@ When the initiative contains `state.json`, the following controls replace
 manual task selection, baseline bookkeeping and state changes below:
 
 - Check `workshop status` for the correct slug, approvals and next action.
+  A Ready verdict alone is not consent. At `approve_proposal` return to the
+  manager for the user's decision before seeking milestone authorization.
   Resolve missing reviews as described below. Never register or weaken
   checks yourself. Stop on mismatches or unavailable controls.
 - If `workshop next` requests authorization, run `workshop authorize <NN>`
@@ -120,7 +122,10 @@ resume outstanding findings and stop if the five rounds are exhausted.
    type safety and unrelated behaviour. Avoid speculative abstractions, new
    dependencies, unrelated cleanup and configuration without a concrete need.
    Update directly affected documentation.
-3. **Verify and simplify.** Rerun the acceptance checks. Never weaken a
+3. **Verify and simplify.** Use targeted checks while iterating. Where
+   permitted, use one current result for all scenarios it proves rather
+   than repeating the same run. Repeat affected checks when inputs change.
+   Reuse never replaces required fresh runs. Never weaken a
    criterion or substitute a proxy for the required outcome. Remove needless
    code and review the diff for regressions and scope creep. After the last
    edit, rerun the task's scenarios, relevant regressions and applicable

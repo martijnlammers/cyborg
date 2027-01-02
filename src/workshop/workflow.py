@@ -43,7 +43,7 @@ def unique_task_documents(pairs):
     return documents_by_number
 
 
-def workflow_status(repo, *, feedback=False):
+def workflow_status(repo, *, feedback=False, context=False):
     if (
         repo.branch
         and not repo.branch.startswith("workshop/")
@@ -67,7 +67,25 @@ def workflow_status(repo, *, feedback=False):
                 after_approval=PLANNERS["milestones"],
             ),
         }
-    return Workflow(repo).status(feedback=feedback)
+    flow = Workflow(repo)
+    info = flow.status(feedback=feedback)
+    if context:
+        events = flow.state["events"]
+        if flow.active:
+            info["reviews"] = [
+                event
+                for event in events
+                if event["event"] == "review"
+                and event["key"] == flow.active["key"]
+                and event["verdict"] != "begin"
+            ]
+        elif info["decision"]["phase"] == "specification":
+            info["clarifications"] = [
+                event
+                for event in events
+                if event["event"] in ("clarification", "resumed") and "key" not in event
+            ]
+    return info
 
 
 class Workflow:
