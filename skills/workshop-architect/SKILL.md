@@ -57,25 +57,18 @@ return it to [Refine](../workshop-refine/SKILL.md) before drafting.
 
 ## Draft and save
 
-For managed `define_architecture`, reassess the current milestone draft
-against feedback and preserve unaffected decisions. For essential questions,
-record `workshop clarify --reason "<question>"` and return the question.
-Otherwise preview and publish as below immediately, even if unchanged.
-Return decision IDs, changes and revision. Display and consent instructions
-below are standalone only. Publication saves a draft, not proposal approval.
-
 For an initiative with `state.json`, check `workshop status` for the
 correct slug and current milestones. For a new document use
 `workshop template architecture --count <N>`. Include a decision ID even when
-keeping the existing design. Before displaying each draft, send its exact
-UTF-8 Markdown on stdin to `workshop preview architecture`. Keep the returned
-`approval` fingerprint in conversation. After explicit approval, save only via
-`workshop publish architecture --approval <fingerprint>` with identical stdin.
+keeping the existing design. Preview exact UTF-8 Markdown on stdin with
+`workshop preview architecture`. Publish only with
+`workshop publish architecture --approval <fingerprint>` using the returned
+fingerprint and identical stdin.
 Never write drafts to disk or bypass errors. If content or context changes,
-preview and show the draft again for fresh approval.
+preview again.
 During recovery use only the candidate directory from status instead.
 
-Show the complete `architecture.md` draft in chat. Lead with the decision
+Preserve IDs on revisions. Lead with the decision
 and the trade-off that matters. Keep risks and open questions beside it.
 Link to optional background instead of repeating the plan or investigation.
 
@@ -88,11 +81,19 @@ Link to optional background instead of repeating the plan or investigation.
   evidence that would disprove compliance. Separate optional ideas from
   requirements. If no change is needed, explain why and what must still hold.
 
-Preserve IDs on revisions. Disclose replacements, show the full revised
-draft after changes and wait for explicit approval of the latest version.
-Save only that version to `.workshop/<slug>/architecture.md`. Report the
-path or write failure and stop. Never edit other files, create tasks,
-implement changes or invoke another skill.
+Never edit other files, create tasks, implement changes or invoke another skill.
+
+**Managed `define_architecture`:** Reassess the current milestone draft
+against feedback and preserve unaffected decisions. For essential questions,
+record `workshop clarify --reason "<question>"` and return the question.
+Otherwise preview and immediately publish, even if unchanged. Do not display
+the draft or ask for approval. Return decision IDs, changes and revision
+to the manager and stop.
+
+**Standalone only:** Disclose replacements and show the complete draft in
+chat after each preview. Save to `.workshop/<slug>/architecture.md` only
+after explicit approval of the latest preview. Report the path or write
+failure and stop.
 
 **Recovery exception:** Only for an active recorded [Unblock](../workshop-unblock/SKILL.md)
 attempt, recheck the revised plan against the blocker evidence and existing
