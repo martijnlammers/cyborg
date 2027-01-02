@@ -107,6 +107,8 @@ class Repository:
 
     def write(self, changes, *, expected=None):
         """Publish related files together; interrupted writes roll forward under lock."""
+        from .dark import revalidate
+
         require(self.branch == git("branch", "--show-current"), "Branch changed")
         guards = {}
         for path, text in (expected or {}).items():
@@ -118,6 +120,7 @@ class Repository:
             before = file_hash(path)
             require(guards.pop(name, before) == before, f"Concurrent change: {name}")
             entries.append([name, before, text])
+        revalidate(self)
         atomic(
             self.journal,
             encode({"branch": self.branch, "entries": entries, "guards": guards}),
@@ -125,6 +128,9 @@ class Repository:
         self.replay()
 
     def replay(self):
+        from .dark import revalidate
+
+        revalidate(self)
         pending = json.loads(read(self.journal))
         require(
             self.branch == pending["branch"],

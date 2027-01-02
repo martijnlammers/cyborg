@@ -125,11 +125,14 @@ def run_check(repo, config, log):
 
 
 def run(repo, checks, revision):
+    from .dark import revalidate
+
     run_id = uuid4().hex
     directory = safe(repo.local / "runs" / run_id)
     results = {}
     started = now()
     for index, (name, config) in enumerate(sorted(checks.items())):
+        revalidate(repo)
         results[name] = run_check(repo, config, directory / f"{index}.log")
     atomic(directory / "checks.json", encode(checks))
     return {

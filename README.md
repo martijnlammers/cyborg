@@ -155,6 +155,99 @@ files are outside the code snapshot. An exhausted budget requires escalation.
 For development run `uv run python -m unittest discover -s tests -v` and
 `uv build` from the Workshop checkout.
 
+## Session-native dark mode
+
+Interactive initiatives keep their existing gates. `/workshop dark <request>`
+runs in the active Copilot Chat session without a custom host when the
+human explicitly selects the Chat runner in the policy below.
+It does not launch another Copilot process. Use a
+fresh initiative after intent approval and before assessment. Register
+trusted checks first. The human operator supplies `dark-policy.json` under
+the worktree Git metadata directory returned by `git rev-parse --git-path workshop`.
+For example, with an illustrative Unix expiry in seconds:
+
+```json
+{
+  "runner": "copilot-chat",
+  "paths": ["src", "tests"],
+  "operations": ["session", "assess", "publish", "spec-review", "clarify",
+                 "start", "baseline", "verify", "review", "block", "recover",
+                 "deliver"],
+  "expires": 1893456000,
+  "max_actions": 80
+}
+```
+
+Paths are repository-relative files or directory trees, not globs. Commands
+are denied unless listed. `session` opts into isolated handoffs and, with
+`start`, automatic approval of independently reviewed proposals, the pinned
+standards and successive milestones. Omitting `session` retains manual CLI
+operations without automatic progression. Run
+`workshop dark preview` and inspect the intent, paths, operations, expiry,
+base, branch, checks and policy fingerprints. Confirm the single `origin`
+push destination separately; only its fingerprint is recorded.
+
+**Copilot Chat:** The manager delegates to separate specialist contexts.
+Copilot's native permissions govern tools outside Workshop. This is not a
+sandbox. No host file is needed. A denial or missing specialist stops work;
+`workshop dark pause --reason "..."` records an interruption for explicit
+resume. Selecting Chat changes the consent fingerprint and cannot convert
+an existing grant.
+
+**Existing policies without `runner`:** A trusted host must
+isolate workers, enforce the same scope (including ignored files), protect
+Git metadata, checks, Workshop records and consent commands from workers,
+and restrict review to independent reviewers. Only that host may expose
+`dark-host.json` beside the policy, containing the preview fingerprint as
+a JSON string while those controls are active. It must revoke the file
+when enforcement ends. This is a trust contract, not proof of isolation;
+do not create a file by hand to simulate support. Without such a host,
+stay in interactive mode.
+
+Only after reviewing the scope, the human authorizes `workshop dark authorize
+<approval>` with the exact preview fingerprint. In Chat the manager can run
+it on explicit approval of that preview. Session callers must use
+`workshop --dark <command>` to reject writes without a grant. On an
+authorized branch even unflagged writes are guarded. Attempts consume
+budget before dispatch, including failed attempts. Inspect the grant and
+action history under `workshop/dark/` in Git metadata. Expiry, drift,
+exhaustion or lost host confirmation stop writes; do not delete records
+to reset the budget. Read-only status and history remain available.
+
+After consent, invoke `/workshop dark` to start or resume. The manager
+calls `workshop dark step --resume` once per explicit invocation and
+`workshop dark step` between assignments. These are **not** status commands:
+each handoff, automatic approval and attempted worker write costs one
+action. The CLI reserves enough capacity for an assignment and its result
+before dispatch. `workshop next --context` inspects without advancing.
+After an interruption, review findings, checks and consumed actions persist;
+an open review is interrupted rather than accepted. Blocked, repeated or
+out-of-scope decisions stop the session. Credit accounting remains with
+the host; unavailable credit usage is reported as unknown, not zero.
+
+### Verified pull requests
+
+`deliver` explicitly permits one local commit, a push of the initiative
+branch and an open GitHub PR. Omit it to stop after task reviews. Delivery
+requires `session`, `verify`, `review`, configured Git identity, authenticated
+`gh`, and matching `origin` fetch/push URLs for one github.com repository.
+The remote base must still match the approved commit. Leave unrelated work
+out of the index. Local workflow records are not included in the commit.
+
+After every task passes, `workshop dark step` runs registered checks again
+and requests an independent `final_review` of the exact candidate tree
+against the approved intent. The reviewer uses `workshop dark accept
+<revision> --evidence "..." --decisions "..." --risks "..."` or
+`workshop dark reject <revision> --reason "..."`. Only acceptance allows
+the next step to publish. Review text is included in the PR; redact it first.
+The PR includes the check run ID and action usage. Raw logs stay local.
+
+Resume interrupted delivery with `/workshop dark`. The CLI reconciles the
+saved commit, remote head and PR before reporting a URL. A divergent base,
+changed evidence, rejected outcome or ambiguous PR stops delivery. If GitHub
+did not confirm creation, inspect GitHub rather than submitting another PR
+blindly. Workshop never force-pushes, merges or deploys.
+
 ## Workshop pipeline
 
 [![Workshop pipeline: human-guided planning, autonomous implementation and post-implementation quality gates](docs/workshop-pipeline.svg)](docs/workshop-pipeline.svg)

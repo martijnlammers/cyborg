@@ -1,15 +1,17 @@
 import hashlib
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
-from contextlib import chdir
+from contextlib import chdir, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from workshop import repository
+from workshop import cli, repository
 from workshop.workflow import Workflow
 
 
@@ -36,7 +38,7 @@ class WorkshopTest(unittest.TestCase):
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.repo, check=True)
 
-    def cli(self, *args, code=0, stdin=None):
+    def installed_cli(self, *args, code=0, stdin=None):
         binary = Path(sys.executable).with_name(
             "workshop.exe" if os.name == "nt" else "workshop"
         )
@@ -62,6 +64,353 @@ class WorkshopTest(unittest.TestCase):
         self.assertEqual(decision["action"], "assess")
         return self.cli("assess", decision["revision"], "--reason", "Fixture", *flags)
 
+    def dark_setup(self):
+        self.git("remote", "add", "origin", "https://github.com/example/export.git")
+        self.cli("new", "Export", "--intent", self.intent)
+        self.cli("check", "add", "tests", "--", sys.executable, "-c", "pass")
+        self.local = self.repo / ".git/workshop"
+        self.policy = self.local / "dark-policy.json"
+        self.host = self.local / "dark-host.json"
+        self.rules = {
+            "paths": ["src"],
+            "operations": ["assess", "publish"],
+            "expires": int(time.time()) + 3600,
+            "max_actions": 1,
+        }
+        self.policy.write_text(json.dumps(self.rules))
+        self.revision = self.cli("next")["revision"]
+
+    def test_dark_consent_and_limits(self):
+        self.dark_setup()
+        self.assertIn("No dark authorization", self.cli(
+            "--dark", "assess", self.revision, "--reason", "Fixture", code=2
+        ))
+        for changes in ({"max_actions": 0}, {"expires": 1}, {"paths": ["../src"]},
+                        {"operations": ["check"]}, {"paths": [".workshop"]}):
+            self.policy.write_text(json.dumps(self.rules | changes))
+            self.cli("dark", "preview", code=2)
+        self.policy.write_text(json.dumps(self.rules))
+        grant = self.cli("dark", "preview")
+        self.assertEqual(grant["scope"]["intent"], self.revision)
+        self.cli("dark", "authorize", "stale", code=2)
+        self.cli("dark", "authorize", grant["approval"], code=2)
+        self.host.write_text(json.dumps(grant["approval"]))
+        result = self.cli("dark", "authorize", grant["approval"])
+        self.assertEqual(result["approval"], grant["approval"])
+        self.cli("dark", "authorize", grant["approval"], code=2)
+        self.assertIn("not granted", self.cli("check", "remove", "tests", code=2))
+        self.assertIn("tests", self.cli("check", "list"))
+        self.assess()
+        log = next((self.local / "dark").glob("*.json"))
+        self.assertEqual([item["command"] for item in json.loads(log.read_text())["actions"]],
+                         ["assess"])
+        self.assertIn("budget", self.cli("publish", "milestones", "--approval",
+                                         "unused", stdin="1. No", code=2))
+        self.assertFalse((self.repo / ".workshop/export/milestones.md").exists())
+
+    def test_dark_drift_blocks_direct_actions(self):
+        self.dark_setup()
+        token = self.cli("dark", "preview")["approval"]
+        self.host.write_text(json.dumps(token))
+        self.cli("dark", "authorize", token)
+        record = self.repo / ".workshop/export/state.json"
+        before = record.read_bytes()
+
+        def denied():
+            self.cli("assess", self.revision, "--reason", "Fixture", code=2)
+            self.assertEqual(record.read_bytes(), before)
+
+        with chdir(self.repo), patch("workshop.dark.time.time", return_value=self.rules["expires"]):
+            from workshop.dark import revalidate
+
+            with self.assertRaisesRegex(repository.Stop, "expired"):
+                revalidate(repository.Repository())
+        self.host.unlink()
+        denied()
+        self.host.write_text(json.dumps(token))
+        standards = record.parent.parent / "standards.md"
+        standards.write_text("New policy")
+        denied()
+        standards.unlink()
+        for path, replacement in (
+            (self.host, '"other"'),
+            (self.policy, json.dumps(self.rules | {"max_actions": 2})),
+            (self.local / "checks.json", "{}"),
+            (record.parent / "intent.md", "# Different"),
+        ):
+            original = path.read_bytes()
+            path.write_text(replacement)
+            denied()
+            path.write_bytes(original)
+        log = next((self.local / "dark").glob("*.json"))
+        log.rename(log.with_suffix(".missing"))
+        denied()
+        log.with_suffix(".missing").rename(log)
+        self.git("switch", "-q", "main")
+        self.cli("--dark", "check", "remove", "tests", code=2)
+        self.git("switch", "-q", "workshop/export")
+        self.git("remote", "set-url", "--push", "origin", "other")
+        denied()
+        self.git("config", "--unset", "remote.origin.pushurl")
+        outside = self.repo / "src-other"
+        outside.write_text("outside")
+        denied()
+        self.git("add", "src-other")
+        denied()
+        self.git("rm", "-q", "--cached", "src-other")
+        outside.unlink()
+        (self.repo / "src").mkdir()
+        (self.repo / "src/report").write_text("allowed")
+        self.assess()
+
+    def test_dark_base_drift(self):
+        self.dark_setup()
+        token = self.cli("dark", "preview")["approval"]
+        self.host.write_text(json.dumps(token))
+        self.cli("dark", "authorize", token)
+        self.git("switch", "-q", "main")
+        self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                 "commit", "-qm", "drift", "--allow-empty")
+        self.git("switch", "-q", "workshop/export")
+        error = self.cli("assess", self.revision, "--reason", "Fixture", code=2)
+        self.assertIn("base changed", error)
+
+    def cli(self, *args, code=0, stdin=None):
+        # Exercise the real entry point without spawning Python for each handoff.
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            chdir(self.repo),
+            patch.object(sys, "argv", ["workshop", *map(str, args)]),
+            patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO((stdin or "").encode()))),
+            redirect_stdout(out),
+            redirect_stderr(err),
+        ):
+            try:
+                result = cli.main()
+            except SystemExit as exit_status:
+                result = exit_status.code
+        self.assertEqual(result, code, (args, out.getvalue(), err.getvalue()))
+        return err.getvalue() if code == 2 else json.loads(out.getvalue())
+
+    def start_session(self, budget=80, *, chat=False, delivery=False):
+        self.dark_setup()
+        self.rules.update(max_actions=budget, operations=[
+            "session", "assess", "publish", "spec-review", "start", "baseline",
+            "verify", "review", "block", "recover", "clarify",
+        ])
+        if chat:
+            self.rules["runner"] = "copilot-chat"
+        if delivery:
+            self.rules["operations"].append("deliver")
+            self.cli("check", "add", "integration", "--", sys.executable, "-c",
+                     "from pathlib import Path; raise SystemExit(int(Path('../fail').exists()))")
+            self.remote = self.repo.parent / "origin.git"
+            self.git("init", "--bare", "-q", self.remote)
+            self.git("remote", "set-url", "origin", self.remote)
+            self.git("push", "-q", "origin", "main")
+            self.git("config", "user.name", "Test")
+            self.git("config", "user.email", "test@example.invalid")
+        self.policy.write_text(json.dumps(self.rules))
+        token = self.cli("dark", "preview")["approval"]
+        if not chat:
+            self.host.write_text(json.dumps(token))
+        self.cli("dark", "authorize", token)
+        self.log = next((self.local / "dark").glob("*.json"))
+
+    def step(self, action, *args):
+        context = self.cli("dark", "step", *args)
+        self.assertEqual(context["decision"]["action"], action)
+        return context
+
+    def test_dark_session(self):
+        self.start_session(chat=True, delivery=True)
+        self.assertFalse(self.host.exists())
+        self.cli("assess", self.revision, "--reason", "No dispatch", code=2)
+        self.step("assess", "--resume")
+        self.assess()
+        tasks = {}
+        for n in (1, 2):
+            tasks[f"{n:02}"] = self.task_text(n)
+        for attempt in ("changes", "ready"):
+            self.step("define_milestones")
+            self.publish("milestones", "# Plan\n\n1. Export.\n2. Import.\n")
+            self.step("define_architecture")
+            self.publish("architecture", f"# Design\nA01: Stream {attempt}.\n")
+            self.step("define_tasks")
+            revision = self.publish("tasks", json.dumps(tasks))["revision"]
+            self.step("spec_review")
+            self.cli("spec-review", attempt, revision, "--reason", "Review")
+        for n in ("01", "02"):
+            self.assertEqual(self.step("start")["authorized_milestone"], n)
+            self.cli("start", n)
+            self.step("baseline")
+            self.cli("baseline")
+            self.step("verify")
+            self.cli("verify")
+            self.step("review_begin")
+            self.cli("review", "begin")
+            if n == "01":
+                self.cli("review", "changes", "--reason", "Missing output")
+                initial = self.step("verify")
+                (self.repo / "src").mkdir()
+                (self.repo / "src/report").write_text("repair")
+                resumed = self.step("verify", "--resume")
+                self.assertEqual(initial["active"], resumed["active"])
+                self.assertEqual(resumed["active"]["findings"], "Missing output")
+                self.assertGreater(resumed["session"]["used"], initial["session"]["used"])
+                self.cli("verify")
+                self.step("review_begin")
+                self.cli("review", "begin")
+            else:
+                interrupted = self.step("verify", "--resume")
+                self.assertNotIn("verification", interrupted["active"])
+                self.assertEqual(interrupted["reviews"][-1]["verdict"], "interrupt")
+                self.cli("verify")
+                self.step("review_begin")
+                self.cli("review", "begin")
+            self.cli("review", "pass", "--reason", "Observed output")
+        (self.repo.parent / "fail").touch()
+        self.assertIn("Final checks failed", self.cli("dark", "step", code=2))
+        self.assertNotIn("commit", json.loads(self.log.read_text())["delivery"])
+        (self.repo.parent / "fail").unlink()
+        result = self.step("final_review", "--resume")
+        with patch("workshop.delivery.github_repository", return_value="example/export"):
+            self.check_delivery(result)
+        self.assertEqual(result["completed"], ["M01-T01", "M02-T01"])
+        self.assertEqual(result["rounds"], {"M01-T01": 2, "M02-T01": 2})
+
+    def check_delivery(self, context):
+        final = context["delivery"]
+        self.assertTrue(final["checks"]["passed"])
+        self.assertNotEqual(final["checks"]["id"], context["reviews"][-1]["evidence"])
+        args = ("dark", "accept", final["revision"], "--evidence", "Export observed",
+                "--decisions", "Streamed", "--risks", "Large inputs")
+        report = self.repo / "src/report"
+        report.write_text("drift")
+        self.assertIn("changed", self.cli(*args, code=2))
+        report.write_text("repair")
+        self.cli(*args)
+        ref = "refs/heads/workshop/export"
+        self.git("push", "-q", "origin", f"main:{ref}")
+        self.assertIn("remote", self.cli("dark", "step", code=2))
+        self.git("push", "-q", "origin", "--delete", "workshop/export")
+        prs = []
+        calls = []
+
+        def github(*cmd):
+            calls.append(cmd[:2])
+            if cmd[:2] == ("pr", "list"):
+                return json.dumps(prs)
+            self.assertEqual(cmd[:2], ("pr", "create"))
+            sha = subprocess.check_output(
+                ["git", "--git-dir", self.remote, "rev-parse", ref], text=True
+            ).strip()
+            prs.append(dict(state="OPEN", headRefOid=sha, baseRefName="main",
+                            headRefName="workshop/export", isCrossRepository=False,
+                            url="https://github.com/example/export/pull/1",
+                            body=cmd[cmd.index("--body") + 1]))
+            raise repository.Stop("lost response")
+
+        def interrupted(*args):
+            output = repository.git(*args)
+            if args[0] in ("update-ref", "push"):
+                raise repository.Stop(f"Interrupted after {args[0]}")
+            return output
+
+        with patch("workshop.delivery.gh", side_effect=github):
+            with patch("workshop.delivery.git", side_effect=interrupted):
+                for operation in ("update-ref", "push"):
+                    self.assertIn(f"Interrupted after {operation}",
+                                  self.cli("dark", "step", "--resume", code=2))
+                    self.assertFalse(prs)
+            self.assertIn("lost response", self.cli("dark", "step", "--resume", code=2))
+            delivered = self.step("complete", "--resume")["delivery"]
+            self.assertEqual(self.step("complete")["delivery"]["url"], prs[0]["url"])
+            self.assertEqual(delivered["commit"], prs[0]["headRefOid"])
+            self.assertEqual(calls.count(("pr", "create")), 1)
+            prs[0]["state"] = "CLOSED"
+            self.assertIn("mismatch", self.cli("dark", "step", code=2))
+            for detail in ("Export observed", "Streamed", "Large inputs",
+                           final["checks"]["id"], "actions", "unknown"):
+                self.assertIn(detail, prs[0]["body"])
+        with chdir(self.repo):
+            self.assertEqual(repository.git("rev-list", "--count", "main..HEAD"), "1")
+            self.assertEqual(repository.git("rev-parse", "HEAD^{tree}"), final["tree"])
+
+    def test_delivery_intent_gap(self):
+        self.start_session(chat=True, delivery=True)
+        self.step("assess")
+        self.assess("--clear", "--isolated", "--existing-pattern", "--known-check")
+        self.step("define_lightweight")
+        plan = self.lightweight_payload()
+        revision = self.publish("lightweight", json.dumps(plan))["revision"]
+        self.step("spec_review")
+        self.cli("spec-review", "ready", revision, "--reason", "Ready")
+        self.step("start")
+        self.cli("start")
+        self.step("baseline")
+        self.cli("baseline")
+        self.step("verify")
+        (self.repo / "src").mkdir()
+        (self.repo / "src/report").write_text("incomplete")
+        self.cli("verify")
+        self.step("review_begin")
+        self.cli("review", "begin")
+        self.cli("review", "pass", "--reason", "Task passed")
+        final = self.step("final_review")["delivery"]
+        self.cli("dark", "reject", final["revision"], "--reason", "Missing export")
+        self.assertIn("Missing export", self.cli("dark", "step", "--resume", code=2))
+        self.assertNotIn("commit", json.loads(self.log.read_text())["delivery"])
+
+    def task_text(self, n):
+        title = "Export" if n == 1 else "Import"
+        return f"""# Milestone {n}: {title}
+Source: [Milestone {n}](../../milestones.md) - {title}.
+
+- [ ] **M{n:02}-T01 - {title} data**
+  - Given: a data source
+  - When: streaming
+  - Then: A01 holds
+  - Expected result: complete output
+  - Evidence: output
+"""
+
+    def test_dark_session_stops(self):
+        self.start_session(4)
+        self.step("assess")
+        self.assertIn("progress", self.cli("dark", "step", code=2))
+        self.assertIn("progress", json.loads(self.log.read_text())["stop"])
+        self.host.unlink()
+        self.policy.write_text(json.dumps(self.rules | {"runner": "copilot-chat"}))
+        self.assertIn("scope changed", self.cli("dark", "step", "--resume", code=2))
+        self.policy.write_text(json.dumps(self.rules))
+        self.assertIn("Host", self.cli("dark", "step", "--resume", code=2))
+        self.assertEqual(len(json.loads(self.log.read_text())["actions"]), 1)
+        self.host.write_text(json.dumps(json.loads(self.log.read_text())["approval"]))
+        self.step("assess", "--resume")
+        self.assess()
+        self.assertIn("budget", self.cli("dark", "step", code=2))
+        self.assertEqual(len(json.loads(self.log.read_text())["actions"]), 3)
+
+    def test_chat_permission_denial(self):
+        self.start_session(chat=True)
+        self.step("assess")
+        self.cli("dark", "pause", "--reason", "Copilot denied tool access")
+        self.assertIn("denied", self.cli("dark", "step", code=2))
+        self.cli("assess", self.revision, "--reason", "Paused", code=2)
+        self.assertEqual(len(json.loads(self.log.read_text())["actions"]), 1)
+        self.step("assess", "--resume")
+        self.assess()
+
+    def test_dark_session_clarification(self):
+        self.start_session()
+        self.step("assess")
+        self.assess()
+        self.step("define_milestones")
+        self.cli("clarify", "--reason", "Missing target")
+        self.assertIn("Missing target", self.cli("dark", "step", code=2))
+        self.assertIn("Missing target", self.cli("dark", "step", "--resume", code=2))
+
     def lightweight_plan(self):
         self.cli("new", "Export", "--intent", self.intent)
         self.assert_route("assess", "workshop-assess", False)
@@ -70,7 +419,14 @@ class WorkshopTest(unittest.TestCase):
         self.assess("--clear", "--isolated", "--existing-pattern", "--known-check")
         self.assert_route("define_lightweight", "workshop-refine", False)
         self.cli("preview", "architecture", stdin="A01: Skip", code=2)
-        plan = {
+        plan = self.lightweight_payload()
+        before = self.specification_snapshot()
+        self.cli("preview", "lightweight", stdin="{}", code=2)
+        self.assertEqual(self.specification_snapshot(), before)
+        return plan, self.publish("lightweight", json.dumps(plan))["revision"]
+
+    def lightweight_payload(self):
+        return {
             "title": "Correct the empty export message",
             "approach": "Reuse the existing empty state",
             "Given": "No rows",
@@ -79,10 +435,6 @@ class WorkshopTest(unittest.TestCase):
             "Expected result": "No rows to export",
             "Evidence": "Captured output",
         }
-        before = self.specification_snapshot()
-        self.cli("preview", "lightweight", stdin="{}", code=2)
-        self.assertEqual(self.specification_snapshot(), before)
-        return plan, self.publish("lightweight", json.dumps(plan))["revision"]
 
     def test_lightweight_planning(self):
         plan, revision = self.lightweight_plan()
@@ -794,6 +1146,7 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.assertEqual(sorted(self.cli("status")["rounds"].values()), [1, 2])
 
     def test_installed_workflow_through_targeted_policy_repair(self):
+        self.cli = self.installed_cli
         self.install_skills()
         self.cli(
             "check",
