@@ -53,7 +53,12 @@ counts as passing, ask one focused question at a time in plain chat and
 wait for the answer. Never use forms, menus or required keywords. Flag
 conflicts with the plan rather than silently changing the agreed approach.
 
-For each unchecked task, give it a milestone-scoped ID and define:
+Lead each task title with the behaviour to verify. Keep the required Source
+line, but don't repeat it in the heading or scenario. Use additional links
+only for optional background. A reviewer must see the risks, open
+questions and exact pass condition without following links.
+
+Give each unchecked task a milestone-scoped ID. State each detail once:
 
 - **Given:** the target, starting conditions and prerequisites, not the
   behaviour being proved.

@@ -68,11 +68,14 @@ Never write drafts to disk or bypass errors. If content or context changes,
 preview and show the draft again for fresh approval.
 During recovery use only the candidate directory from status instead.
 
-Show the complete `architecture.md` draft in chat:
+Show the complete `architecture.md` draft in chat. Lead with the decision
+and the trade-off that matters. Keep risks and open questions beside it.
+Link to optional background instead of repeating the plan or investigation.
 
-- **Current system:** relevant code references, constraints and assumptions.
 - **Decisions:** give each decision a stable ID such as `A01`, affected
   milestone numbers, the chosen approach, rationale and rejected alternatives.
+- **Current system:** only code references, constraints and assumptions
+  that explain the decision.
 - **Required work and checks:** for each decision, identify the minimum
   engineering work, dependencies, observable acceptance criteria and
   evidence that would disprove compliance. Separate optional ideas from
