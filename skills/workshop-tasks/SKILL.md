@@ -102,34 +102,34 @@ Source: [Milestone 5](../../milestones.md) - Verify Ansible access to the Window
 
 ## Save task drafts
 
-For managed `define_tasks`, apply the feedback from status to the current
-plan and design. For essential questions, record
-`workshop clarify --reason "<question>"` and return the question.
-Otherwise preview and publish all task drafts as below immediately.
-Return task IDs, changes and revision. Display and consent instructions
-below are standalone only. Publication saves drafts, not proposal approval.
-
 For an initiative with `state.json`, check `workshop status` for the
 correct slug and current architecture. For new documents use
 `workshop template tasks --milestone <NN> --count <N>`. Follow the exact example syntax,
 including the Source line. Declare prerequisites as an optional task field
-`  - Depends on: M01-T01, M01-T02`. Before displaying each draft, send a
+`  - Depends on: M01-T01, M01-T02`. Preview by sending a
 UTF-8 JSON object mapping every milestone number to its full Markdown
 (`{"01":"...","02":"..."}`) on stdin to `workshop preview tasks`. Include
-unchanged files verbatim. Keep the returned `approval` fingerprint in
-conversation. After explicit approval, save only via
-`workshop publish tasks --approval <fingerprint>` with the same input.
+unchanged files verbatim. Publish only with
+`workshop publish tasks --approval <fingerprint>` using the returned
+fingerprint and identical stdin.
 Never write drafts to disk or bypass errors. If content or context changes,
-preview and show the draft again for fresh approval. In recovery use only the candidate
+preview again. In recovery use only the candidate
 directory from status, preserving existing milestone and task IDs.
 
-Show all proposed files in chat, including their paths. Use one
+Use one
 `.workshop/<slug>/milestones/<NN>/tasks.md` per milestone, padding its
 number to at least two digits. In each file link back to the plan and
 quote the milestone number and wording so the reference can be checked.
 Keep existing task IDs and completion status for unchanged tasks. Flag
 renumbered milestones or changed completed tasks for reconciliation before
 replacing anything.
+
+**Managed `define_tasks`:** Apply the feedback from status to the current
+plan and design. For essential questions, record
+`workshop clarify --reason "<question>"` and return the question.
+Otherwise preview and immediately publish all task drafts together. Do not
+display drafts or ask for approval. Return task IDs, changes and revision
+to the manager and stop.
 
 **Recovery exception:** Only when [Unblock](../workshop-unblock/SKILL.md)
 provides an active recorded attempt, save affected task files without a new
@@ -138,8 +138,9 @@ Preserve proof strength, unrelated tasks and completed work. If a decision
 needs user input or completed work would be invalidated, return the blocker
 without saving. Report changes or write failures to Unblock and stop.
 
-Otherwise disclose replacements and ask for approval of the complete draft.
-After revisions show the updated draft and wait again. Only after approval save
-the displayed files. Report saved paths and any write failures. Never
-modify the intent, plan or architecture, implement tasks, run acceptance checks or
+**Standalone only:** Disclose replacements and show all files with their paths
+in chat after each preview. Save only after explicit approval of the latest
+complete preview. Report saved paths and any write failures.
+
+Never modify the intent, plan or architecture, implement tasks, run acceptance checks or
 claim that planned evidence is proof of a passing result.

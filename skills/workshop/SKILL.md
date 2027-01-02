@@ -56,7 +56,10 @@ decisions, blockers or unavailable specialists rather than guessing.
 For `define_milestones`, `define_architecture`, `define_tasks` and `spec_review`,
 follow automatic coordination below. Pass the current drafts, approved intent,
 `status.feedback` and relevant history (including clarification answers).
-These are not approval gates. Keep intermediate drafts out of chat. Reuse valid
+These are not approval gates. For each managed `define_*` assignment,
+request preview and publication in the same handoff. The CLI's `approval`
+fingerprint binds the preview, not human consent. Never forward a standalone
+approval request for an intermediate draft. Keep drafts out of chat. Reuse valid
 work, but after feedback always go through Refine, Architect, Tasks and fresh
 independent review. Never infer consent from publication or a Ready verdict.
 
@@ -198,7 +201,7 @@ the return visible even when both roles share one chat:
 > the reviewed task revision.
 
 Return the outcome with scope and relevant evidence, or the precise blocker
-or question. Include any pending draft verbatim. Never invent a verdict
+or question. Include a pending draft verbatim only at a human approval gate. Never invent a verdict
 or imply that an unavailable specialist ran. Return control in the current
 conversation, not by recursively invoking `/workshop`.
 

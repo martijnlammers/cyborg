@@ -20,7 +20,9 @@ specifications, run acceptance checks or start another skill.
 
 For initiatives with `state.json`, check `workshop status` before review.
 Confirm the slug and capture the current tasks revision. A `spec_review`
-decision requests independent review before proposal approval. Read previous
+decision requests independent review before proposal approval. In managed
+review, assess the published drafts without requesting intermediate approvals.
+Read previous
 feedback and verify the revisions address it. After reviewing
 that exact revision, run `workshop spec-review <ready|changes|incomplete>
 <revision> --reason "<redacted summary>"`. Changes return to Refine with

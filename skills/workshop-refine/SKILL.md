@@ -62,7 +62,7 @@ in light of each answer. Draft only the agreed approach, not both paths.
 
 ## Draft the milestones
 
-Show the complete draft in chat as a short title and a numbered list.
+Write the draft as a short title and a numbered list.
 Lead each milestone with what it delivers. Name the action, target and
 observable result in one short line: the task file repeats it verbatim.
 Keep risks and open questions that affect the outcome inline. Link to
@@ -87,25 +87,22 @@ a new managed node using a dedicated account and key:
 
 ## Save the plan
 
-For managed `define_milestones`, apply review or rejection feedback from
-status to the existing plan, preserving intent and unaffected decisions.
-If clarification is essential, record `workshop clarify --reason "<question>"`
-and return the question. Otherwise preview and publish as below immediately,
-even if the plan is unchanged and only downstream work needs revision.
-Return the revision and changes, not the draft. Instructions to display,
-discuss approval or wait for consent below apply only to standalone use.
-Publication saves a draft, not proposal approval.
-
 For an initiative with `state.json`, check `workshop status` for the
 correct slug and approved intent. For new plans use `workshop template milestones --count <N>`.
-Use consecutive `1. Title` lines starting at 1. Before displaying each draft,
-send its exact UTF-8 Markdown on stdin to `workshop preview milestones`.
-Keep the returned `approval` fingerprint in conversation. After explicit
-approval, save only via `workshop publish milestones --approval <fingerprint>`
-with identical stdin. Never write drafts to disk or bypass errors. If content
-or context changes, preview and show the draft again for fresh approval.
+Use consecutive `1. Title` lines starting at 1. Preview the exact UTF-8
+Markdown on stdin with `workshop preview milestones`. Publish only with
+`workshop publish milestones --approval <fingerprint>` using the returned
+fingerprint and identical stdin. Never write drafts to disk or bypass errors.
+If content or context changes, preview again.
 In recovery, edit only the candidate returned by status instead,
 without changing existing IDs. Never manually edit engine records.
+
+**Managed `define_milestones`:** Apply review or rejection feedback from
+status, preserving intent and unaffected decisions. If clarification is
+essential, record `workshop clarify --reason "<question>"` and return the
+question. Otherwise preview and immediately publish, even if unchanged.
+Do not display the draft or ask for approval. Return the revision and
+changes to the manager and stop.
 
 **Recovery exception:** Only when [Unblock](../workshop-unblock/SKILL.md)
 provides an active recorded attempt, use its evidence to revise the existing
@@ -114,11 +111,10 @@ completed work. Return the old-to-new milestone mapping and affected
 dependencies to Unblock after saving. If a decision needs user input or
 completed work would be invalidated, return the blocker without saving.
 
-Otherwise ask for approval in chat, outside the draft. If the user requests changes,
-show the full revised draft and wait for approval again. Disclose any
-replacement of an existing plan before asking for approval.
+**Standalone only:** Disclose replacements and show the complete draft in
+chat after each preview. Ask for approval outside the draft. Save to
+`.workshop/<slug>/milestones.md` only after explicit approval of the latest
+preview. Report the saved path or write error and stop.
 
-Only after explicit approval of the latest draft, save exactly that draft
-to `.workshop/<slug>/milestones.md` beside `intent.md`. Report the
-saved path or the write error and stop. Never modify the intent, create
+Never modify the intent, create
 separate milestone files, execute the plan or invoke another skill.
