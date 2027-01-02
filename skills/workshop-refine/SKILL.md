@@ -63,8 +63,11 @@ in light of each answer. Draft only the agreed approach, not both paths.
 ## Draft the milestones
 
 Show the complete draft in chat as a short title and a numbered list.
-Give each milestone one concrete technical action, where it happens and an
-observable result. Put prerequisites before dependent actions. Skip work
+Lead each milestone with what it delivers. Name the action, target and
+observable result in one short line: the task file repeats it verbatim.
+Keep risks and open questions that affect the outcome inline. Link to
+optional background instead of retelling the intent.
+Put prerequisites before dependent actions. Skip work
 already verified as complete. Finish by verifying the requested outcome
 end to end. Avoid broad phases like "configure infrastructure" and avoid
 breaking actions into individual commands.

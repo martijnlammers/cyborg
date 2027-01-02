@@ -53,9 +53,11 @@ Permission to draft is not permission to save.
 
 ## Intent format
 
-Translate informal descriptions into precise technical terms supported by
-the discussion or source. Keep open questions explicit. Omit the source
-line for chat-only input and the proposal if no approach was discussed.
+Lead with who needs what and why. Keep constraints, risks and open questions
+visible. Use precise terms from the discussion or source. In the proposal,
+state only what the approach adds to the objective. Link to optional
+background rather than repeating it. Omit the source line for chat-only
+input and the proposal if no approach was discussed.
 
 ```markdown
 # Short request title
