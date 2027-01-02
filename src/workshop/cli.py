@@ -20,6 +20,13 @@ def parser():
     actions = consent.add_subparsers(dest="action", required=True)
     actions.add_parser("preview")
     actions.add_parser("authorize").add_argument("approval")
+    accept = actions.add_parser("accept", help="Record independent final acceptance")
+    accept.add_argument("revision")
+    for field in ("evidence", "decisions", "risks"):
+        accept.add_argument(f"--{field}", required=True)
+    reject = actions.add_parser("reject", help="Stop delivery on an unmet intent")
+    reject.add_argument("revision")
+    reject.add_argument("--reason", required=True)
     actions.add_parser("pause", help="Record a session interruption").add_argument(
         "--reason", required=True
     )
@@ -150,6 +157,10 @@ def parser():
 def dispatch(repo, args):
     cmd = args.command
     if cmd == "dark":
+        if args.action in ("accept", "reject"):
+            from .delivery import verdict
+
+            return verdict(repo, args)
         if args.action == "pause":
             return dark.pause(repo, args.reason)
         if args.action == "step":

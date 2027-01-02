@@ -192,7 +192,7 @@ class WorkshopTest(unittest.TestCase):
         self.assertEqual(result, code, (args, out.getvalue(), err.getvalue()))
         return err.getvalue() if code == 2 else json.loads(out.getvalue())
 
-    def start_session(self, budget=80, *, chat=False):
+    def start_session(self, budget=80, *, chat=False, delivery=False):
         self.dark_setup()
         self.rules.update(max_actions=budget, operations=[
             "session", "assess", "publish", "spec-review", "start", "baseline",
@@ -200,6 +200,16 @@ class WorkshopTest(unittest.TestCase):
         ])
         if chat:
             self.rules["runner"] = "copilot-chat"
+        if delivery:
+            self.rules["operations"].append("deliver")
+            self.cli("check", "add", "integration", "--", sys.executable, "-c",
+                     "from pathlib import Path; raise SystemExit(int(Path('../fail').exists()))")
+            self.remote = self.repo.parent / "origin.git"
+            self.git("init", "--bare", "-q", self.remote)
+            self.git("remote", "set-url", "origin", self.remote)
+            self.git("push", "-q", "origin", "main")
+            self.git("config", "user.name", "Test")
+            self.git("config", "user.email", "test@example.invalid")
         self.policy.write_text(json.dumps(self.rules))
         token = self.cli("dark", "preview")["approval"]
         if not chat:
@@ -213,7 +223,7 @@ class WorkshopTest(unittest.TestCase):
         return context
 
     def test_dark_session(self):
-        self.start_session(chat=True)
+        self.start_session(chat=True, delivery=True)
         self.assertFalse(self.host.exists())
         self.cli("assess", self.revision, "--reason", "No dispatch", code=2)
         self.step("assess", "--resume")
@@ -259,9 +269,98 @@ class WorkshopTest(unittest.TestCase):
                 self.step("review_begin")
                 self.cli("review", "begin")
             self.cli("review", "pass", "--reason", "Observed output")
-        result = self.step("complete")
+        (self.repo.parent / "fail").touch()
+        self.assertIn("Final checks failed", self.cli("dark", "step", code=2))
+        self.assertNotIn("commit", json.loads(self.log.read_text())["delivery"])
+        (self.repo.parent / "fail").unlink()
+        result = self.step("final_review", "--resume")
+        with patch("workshop.delivery.github_repository", return_value="example/export"):
+            self.check_delivery(result)
         self.assertEqual(result["completed"], ["M01-T01", "M02-T01"])
         self.assertEqual(result["rounds"], {"M01-T01": 2, "M02-T01": 2})
+
+    def check_delivery(self, context):
+        final = context["delivery"]
+        self.assertTrue(final["checks"]["passed"])
+        self.assertNotEqual(final["checks"]["id"], context["reviews"][-1]["evidence"])
+        args = ("dark", "accept", final["revision"], "--evidence", "Export observed",
+                "--decisions", "Streamed", "--risks", "Large inputs")
+        report = self.repo / "src/report"
+        report.write_text("drift")
+        self.assertIn("changed", self.cli(*args, code=2))
+        report.write_text("repair")
+        self.cli(*args)
+        ref = "refs/heads/workshop/export"
+        self.git("push", "-q", "origin", f"main:{ref}")
+        self.assertIn("remote", self.cli("dark", "step", code=2))
+        self.git("push", "-q", "origin", "--delete", "workshop/export")
+        prs = []
+        calls = []
+
+        def github(*cmd):
+            calls.append(cmd[:2])
+            if cmd[:2] == ("pr", "list"):
+                return json.dumps(prs)
+            self.assertEqual(cmd[:2], ("pr", "create"))
+            sha = subprocess.check_output(
+                ["git", "--git-dir", self.remote, "rev-parse", ref], text=True
+            ).strip()
+            prs.append(dict(state="OPEN", headRefOid=sha, baseRefName="main",
+                            headRefName="workshop/export", isCrossRepository=False,
+                            url="https://github.com/example/export/pull/1",
+                            body=cmd[cmd.index("--body") + 1]))
+            raise repository.Stop("lost response")
+
+        def interrupted(*args):
+            output = repository.git(*args)
+            if args[0] in ("update-ref", "push"):
+                raise repository.Stop(f"Interrupted after {args[0]}")
+            return output
+
+        with patch("workshop.delivery.gh", side_effect=github):
+            with patch("workshop.delivery.git", side_effect=interrupted):
+                for operation in ("update-ref", "push"):
+                    self.assertIn(f"Interrupted after {operation}",
+                                  self.cli("dark", "step", "--resume", code=2))
+                    self.assertFalse(prs)
+            self.assertIn("lost response", self.cli("dark", "step", "--resume", code=2))
+            delivered = self.step("complete", "--resume")["delivery"]
+            self.assertEqual(self.step("complete")["delivery"]["url"], prs[0]["url"])
+            self.assertEqual(delivered["commit"], prs[0]["headRefOid"])
+            self.assertEqual(calls.count(("pr", "create")), 1)
+            prs[0]["state"] = "CLOSED"
+            self.assertIn("mismatch", self.cli("dark", "step", code=2))
+            for detail in ("Export observed", "Streamed", "Large inputs",
+                           final["checks"]["id"], "actions", "unknown"):
+                self.assertIn(detail, prs[0]["body"])
+        with chdir(self.repo):
+            self.assertEqual(repository.git("rev-list", "--count", "main..HEAD"), "1")
+            self.assertEqual(repository.git("rev-parse", "HEAD^{tree}"), final["tree"])
+
+    def test_delivery_intent_gap(self):
+        self.start_session(chat=True, delivery=True)
+        self.step("assess")
+        self.assess("--clear", "--isolated", "--existing-pattern", "--known-check")
+        self.step("define_lightweight")
+        plan = self.lightweight_payload()
+        revision = self.publish("lightweight", json.dumps(plan))["revision"]
+        self.step("spec_review")
+        self.cli("spec-review", "ready", revision, "--reason", "Ready")
+        self.step("start")
+        self.cli("start")
+        self.step("baseline")
+        self.cli("baseline")
+        self.step("verify")
+        (self.repo / "src").mkdir()
+        (self.repo / "src/report").write_text("incomplete")
+        self.cli("verify")
+        self.step("review_begin")
+        self.cli("review", "begin")
+        self.cli("review", "pass", "--reason", "Task passed")
+        final = self.step("final_review")["delivery"]
+        self.cli("dark", "reject", final["revision"], "--reason", "Missing export")
+        self.assertIn("Missing export", self.cli("dark", "step", "--resume", code=2))
+        self.assertNotIn("commit", json.loads(self.log.read_text())["delivery"])
 
     def task_text(self, n):
         title = "Export" if n == 1 else "Import"
@@ -320,7 +419,14 @@ Source: [Milestone {n}](../../milestones.md) - {title}.
         self.assess("--clear", "--isolated", "--existing-pattern", "--known-check")
         self.assert_route("define_lightweight", "workshop-refine", False)
         self.cli("preview", "architecture", stdin="A01: Skip", code=2)
-        plan = {
+        plan = self.lightweight_payload()
+        before = self.specification_snapshot()
+        self.cli("preview", "lightweight", stdin="{}", code=2)
+        self.assertEqual(self.specification_snapshot(), before)
+        return plan, self.publish("lightweight", json.dumps(plan))["revision"]
+
+    def lightweight_payload(self):
+        return {
             "title": "Correct the empty export message",
             "approach": "Reuse the existing empty state",
             "Given": "No rows",
@@ -329,10 +435,6 @@ Source: [Milestone {n}](../../milestones.md) - {title}.
             "Expected result": "No rows to export",
             "Evidence": "Captured output",
         }
-        before = self.specification_snapshot()
-        self.cli("preview", "lightweight", stdin="{}", code=2)
-        self.assertEqual(self.specification_snapshot(), before)
-        return plan, self.publish("lightweight", json.dumps(plan))["revision"]
 
     def test_lightweight_planning(self):
         plan, revision = self.lightweight_plan()

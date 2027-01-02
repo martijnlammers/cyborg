@@ -160,7 +160,7 @@ For development run `uv run python -m unittest discover -s tests -v` and
 Interactive initiatives keep their existing gates. `/workshop dark <request>`
 runs in the active Copilot Chat session without a custom host when the
 human explicitly selects the Chat runner in the policy below.
-It does not launch another Copilot process or deliver a PR. Use a
+It does not launch another Copilot process. Use a
 fresh initiative after intent approval and before assessment. Register
 trusted checks first. The human operator supplies `dark-policy.json` under
 the worktree Git metadata directory returned by `git rev-parse --git-path workshop`.
@@ -171,7 +171,8 @@ For example, with an illustrative Unix expiry in seconds:
   "runner": "copilot-chat",
   "paths": ["src", "tests"],
   "operations": ["session", "assess", "publish", "spec-review", "clarify",
-                 "start", "baseline", "verify", "review", "block", "recover"],
+                 "start", "baseline", "verify", "review", "block", "recover",
+                 "deliver"],
   "expires": 1893456000,
   "max_actions": 80
 }
@@ -223,6 +224,29 @@ After an interruption, review findings, checks and consumed actions persist;
 an open review is interrupted rather than accepted. Blocked, repeated or
 out-of-scope decisions stop the session. Credit accounting remains with
 the host; unavailable credit usage is reported as unknown, not zero.
+
+### Verified pull requests
+
+`deliver` explicitly permits one local commit, a push of the initiative
+branch and an open GitHub PR. Omit it to stop after task reviews. Delivery
+requires `session`, `verify`, `review`, configured Git identity, authenticated
+`gh`, and matching `origin` fetch/push URLs for one github.com repository.
+The remote base must still match the approved commit. Leave unrelated work
+out of the index. Local workflow records are not included in the commit.
+
+After every task passes, `workshop dark step` runs registered checks again
+and requests an independent `final_review` of the exact candidate tree
+against the approved intent. The reviewer uses `workshop dark accept
+<revision> --evidence "..." --decisions "..." --risks "..."` or
+`workshop dark reject <revision> --reason "..."`. Only acceptance allows
+the next step to publish. Review text is included in the PR; redact it first.
+The PR includes the check run ID and action usage. Raw logs stay local.
+
+Resume interrupted delivery with `/workshop dark`. The CLI reconciles the
+saved commit, remote head and PR before reporting a URL. A divergent base,
+changed evidence, rejected outcome or ambiguous PR stops delivery. If GitHub
+did not confirm creation, inspect GitHub rather than submitting another PR
+blindly. Workshop never force-pushes, merges or deploys.
 
 ## Workshop pipeline
 

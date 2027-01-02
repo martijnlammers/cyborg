@@ -5,6 +5,24 @@ description: Review a Workshop task or re-review a selected milestone after poli
 
 # Workshop Review Implementation
 
+## Independent dark final review
+
+For a managed `final_review` assignment only, use this section instead of
+the task-round procedure below. Work in a fresh context independent of the
+implementer. Check the original approved intent against the entire change
+using `git diff <base_commit> <delivery.tree>` (including new files), the
+architecture, all acceptance scenarios and the fresh `delivery.checks`
+results. Inspect the numbered logs when needed. Apply the standards and
+implementation criteria below. A task pass alone is not final evidence.
+
+For gaps or missing evidence run `workshop dark reject <delivery.revision>
+--reason "<finding>"`. Only on full acceptance run `workshop dark accept
+<delivery.revision> --evidence "<observed outcomes>" --decisions "<key
+choices>" --risks "<remaining risks>"`. Use redacted, PR-ready text.
+Return the exact verdict to the manager for the next dark step; if read-only,
+return the exact command for the coordinator instead. Never edit code, run
+task review commands, commit, push, open a PR or merge.
+
 **Default: standalone.** Reply directly to the user or calling specialist.
 Skip the next paragraph unless Workshop Manager explicitly delegated this
 assignment in the current turn.

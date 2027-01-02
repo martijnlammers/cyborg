@@ -31,7 +31,9 @@ gates only for a session-authorized initiative.
    unassessed initiative without a grant, run `workshop dark preview`,
    show the scope, origin, checks, limits and fingerprint, and obtain separate
    explicit consent for that scope including automatic proposal and milestone
-   decisions. Require the `session` operation. With `runner: copilot-chat`,
+   decisions. Require the `session` operation. If `deliver` is listed,
+   explicitly include commit, push and creation of one unmerged PR against
+   the pinned base in the authorization. With `runner: copilot-chat`,
    explain that native Copilot permissions govern tools outside Workshop,
    not a sandbox. After explicit human approval of this exact preview, run
    `workshop dark authorize <approval>` on their behalf. Without that runner,
@@ -56,12 +58,20 @@ gates only for a session-authorized initiative.
    `verify` implements or repairs and verifies, `review_begin` includes the
    independent verdict. For recovery use managed attempts only. Never
    issue interactive proposal approvals or milestone authorizations.
-5. Stop on ambiguity, missing isolation or evidence, permission denial,
+5. For `final_review`, dispatch a fresh Review Implementation specialist
+   who did not implement the work. Supply the original intent, pinned base,
+   delivery tree, check evidence, prior decisions and full change scope.
+   Never accept on its behalf without its exact independent verdict.
+   Following acceptance, `workshop dark step` alone commits, pushes and
+   verifies the PR. Do not manually repeat Git or GitHub operations.
+6. Stop on ambiguity, missing isolation or evidence, permission denial,
    exhausted credits, CLI errors or a scope change. For a non-CLI stop,
    if permitted, record `workshop dark pause --reason "<redacted reason>"`.
    Do not retry a denied tool. Report the reason and retained
    progress. Do not relax permissions. On `complete` report the checked
-   tasks, action usage and any unknown credits; this is not PR delivery.
+   tasks, action usage and any unknown credits. Report delivery only with
+   the verified `delivery.url` and `delivery.commit` from that step.
+   Never merge or deploy.
 
 ## Interactive routing
 

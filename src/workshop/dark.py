@@ -11,7 +11,7 @@ from .workflow import Workflow, workflow_status
 
 OPERATIONS = {
     "assess", "publish", "spec-review", "start", "baseline", "verify", "review",
-    "escalate", "block", "recover", "clarify", "session",
+    "escalate", "block", "recover", "clarify", "session", "deliver",
 }
 READ_ONLY = {"list", "history", "status", "next", "preview", "template"}
 
@@ -38,6 +38,9 @@ def policy(repo):
             f"Invalid dark {name}",
         )
     require(set(rules["operations"]) <= OPERATIONS, "Unsupported dark operation")
+    if "deliver" in rules["operations"]:
+        require({"session", "verify", "review"} <= set(rules["operations"]),
+                "Delivery requires session, verify and review")
     if "runner" in rules:
         require(rules["runner"] == "copilot-chat" and "session" in rules["operations"],
                 "Expected copilot-chat runner with the session operation")
@@ -52,7 +55,7 @@ def policy(repo):
     return rules
 
 
-def scope(repo):
+def scope(repo, commit=None):
     rules = policy(repo)
     state = repo.current()
     intent = state["approvals"]["intent"]
@@ -60,7 +63,7 @@ def scope(repo):
             "Approved intent changed")
     base = state["base_commit"]
     require(
-        git("rev-parse", "HEAD") == base
+        git("rev-parse", "HEAD") in (base, commit)
         and git("rev-parse", "refs/heads/" + state["base"]) == base,
         "Initiative head or base changed",
     )
@@ -138,7 +141,7 @@ def revalidate(repo):
         )
         return None
     grant = json.loads(read(path))
-    current = scope(repo)
+    current = scope(repo, grant.get("delivery", {}).get("commit"))
     require(grant["scope"] == current and fingerprint(current) == grant["approval"],
             "Dark authorization scope changed")
     check_host(repo, grant)
@@ -192,7 +195,12 @@ def advance(repo, grant, resume):
             continue
         grant.pop("dispatch", None)
         if action == "complete":
-            atomic(grant_path(repo), encode(grant))
+            if "deliver" in rules["operations"]:
+                from .delivery import advance_delivery
+
+                advance_delivery(repo, grant, info, resume)
+            else:
+                atomic(grant_path(repo), encode(grant))
         else:
             require(not decision["requires_human_input"] and decision["specialist"],
                     decision["reason"])
