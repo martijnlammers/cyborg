@@ -109,7 +109,10 @@ stop and escalate. A missing file on a first review starts at round one.
 4. Compare current acceptance evidence with every Given/When/Then and
    evidence requirement. Confirm the target, actual result and reviewed
    revision match. A preview, a checkbox or static analysis alone is not
-   evidence of runtime behaviour. Recheck prior findings after fixes.
+   evidence of runtime behaviour. Where permitted, independently assess
+   current results instead of duplicating runs. If relevant inputs change,
+   require fresh results for affected checks. Never skip mandatory runs.
+   Recheck prior findings after fixes.
 5. Read the current `.workshop/<slug>/architecture.md`. Independently check
    applicable decisions against the code, callers and evidence, including
    constraints omitted from the task. Record findings by decision ID.
