@@ -1,4 +1,5 @@
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -6,11 +7,11 @@ import sys
 import tempfile
 import time
 import unittest
-from contextlib import chdir
+from contextlib import chdir, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from workshop import repository
+from workshop import cli, repository
 from workshop.workflow import Workflow
 
 
@@ -37,7 +38,7 @@ class WorkshopTest(unittest.TestCase):
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.repo, check=True)
 
-    def cli(self, *args, code=0, stdin=None):
+    def installed_cli(self, *args, code=0, stdin=None):
         binary = Path(sys.executable).with_name(
             "workshop.exe" if os.name == "nt" else "workshop"
         )
@@ -174,15 +175,35 @@ class WorkshopTest(unittest.TestCase):
         error = self.cli("assess", self.revision, "--reason", "Fixture", code=2)
         self.assertIn("base changed", error)
 
-    def start_session(self, budget=80):
+    def cli(self, *args, code=0, stdin=None):
+        # Exercise the real entry point without spawning Python for each handoff.
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            chdir(self.repo),
+            patch.object(sys, "argv", ["workshop", *map(str, args)]),
+            patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO((stdin or "").encode()))),
+            redirect_stdout(out),
+            redirect_stderr(err),
+        ):
+            try:
+                result = cli.main()
+            except SystemExit as exit_status:
+                result = exit_status.code
+        self.assertEqual(result, code, (args, out.getvalue(), err.getvalue()))
+        return err.getvalue() if code == 2 else json.loads(out.getvalue())
+
+    def start_session(self, budget=80, *, chat=False):
         self.dark_setup()
         self.rules.update(max_actions=budget, operations=[
             "session", "assess", "publish", "spec-review", "start", "baseline",
             "verify", "review", "block", "recover", "clarify",
         ])
+        if chat:
+            self.rules["runner"] = "copilot-chat"
         self.policy.write_text(json.dumps(self.rules))
         token = self.cli("dark", "preview")["approval"]
-        self.host.write_text(json.dumps(token))
+        if not chat:
+            self.host.write_text(json.dumps(token))
         self.cli("dark", "authorize", token)
         self.log = next((self.local / "dark").glob("*.json"))
 
@@ -192,7 +213,8 @@ class WorkshopTest(unittest.TestCase):
         return context
 
     def test_dark_session(self):
-        self.start_session()
+        self.start_session(chat=True)
+        self.assertFalse(self.host.exists())
         self.cli("assess", self.revision, "--reason", "No dispatch", code=2)
         self.step("assess", "--resume")
         self.assess()
@@ -260,6 +282,9 @@ Source: [Milestone {n}](../../milestones.md) - {title}.
         self.assertIn("progress", self.cli("dark", "step", code=2))
         self.assertIn("progress", json.loads(self.log.read_text())["stop"])
         self.host.unlink()
+        self.policy.write_text(json.dumps(self.rules | {"runner": "copilot-chat"}))
+        self.assertIn("scope changed", self.cli("dark", "step", "--resume", code=2))
+        self.policy.write_text(json.dumps(self.rules))
         self.assertIn("Host", self.cli("dark", "step", "--resume", code=2))
         self.assertEqual(len(json.loads(self.log.read_text())["actions"]), 1)
         self.host.write_text(json.dumps(json.loads(self.log.read_text())["approval"]))
@@ -267,6 +292,16 @@ Source: [Milestone {n}](../../milestones.md) - {title}.
         self.assess()
         self.assertIn("budget", self.cli("dark", "step", code=2))
         self.assertEqual(len(json.loads(self.log.read_text())["actions"]), 3)
+
+    def test_chat_permission_denial(self):
+        self.start_session(chat=True)
+        self.step("assess")
+        self.cli("dark", "pause", "--reason", "Copilot denied tool access")
+        self.assertIn("denied", self.cli("dark", "step", code=2))
+        self.cli("assess", self.revision, "--reason", "Paused", code=2)
+        self.assertEqual(len(json.loads(self.log.read_text())["actions"]), 1)
+        self.step("assess", "--resume")
+        self.assess()
 
     def test_dark_session_clarification(self):
         self.start_session()
@@ -1009,6 +1044,7 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.assertEqual(sorted(self.cli("status")["rounds"].values()), [1, 2])
 
     def test_installed_workflow_through_targeted_policy_repair(self):
+        self.cli = self.installed_cli
         self.install_skills()
         self.cli(
             "check",

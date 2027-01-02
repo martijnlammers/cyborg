@@ -27,12 +27,16 @@ The following replaces ordinary automatic coordination and its approval
 gates only for a session-authorized initiative.
 
 1. With no initiative, send the remaining request to Discover as usual.
-   Obtain exact intent approval. Before assessment run `workshop dark preview`,
+   Obtain exact intent approval. For a newly approved intent or an existing
+   unassessed initiative without a grant, run `workshop dark preview`,
    show the scope, origin, checks, limits and fingerprint, and obtain separate
    explicit consent for that scope including automatic proposal and milestone
-   decisions. Require the `session` operation and trusted host isolation.
-   Only the human or trusted host runs `workshop dark authorize <approval>`.
-   Never provision a host acknowledgement, grant or policy yourself.
+   decisions. Require the `session` operation. With `runner: copilot-chat`,
+   explain that native Copilot permissions govern tools outside Workshop,
+   not a sandbox. After explicit human approval of this exact preview, run
+   `workshop dark authorize <approval>` on their behalf. Without that runner,
+   require the original enforcing host and human or host authorization.
+   Never provision a host acknowledgement or change policy yourself.
 2. After consent or on explicit reinvocation use `workshop dark step --resume`
    once. Use `workshop dark step` after each assignment instead of the normal
    `next --since` loop. Each step checks progress, consumes budget before
@@ -42,8 +46,8 @@ gates only for a session-authorized initiative.
 3. Dispatch exactly the returned action to the named specialist in a fresh
    isolated context. Give only its scope, current evidence and applicable
    instructions. Use the managed handoff protocol below. Do not simulate
-   isolation by changing roles in chat. The host must restrict tools, paths
-   and commands for that role. Read-only workers can return proposed edits
+   isolation by changing roles in chat. Use fresh Copilot subagents and
+   respect native permissions. Read-only workers can return proposed edits
    or a verdict for a trusted coordinator to apply verbatim within scope.
    Never allow an implementer to review its own work. Reviewers must check
    the entire proposal against the grant and original intent before Ready.
@@ -52,8 +56,10 @@ gates only for a session-authorized initiative.
    `verify` implements or repairs and verifies, `review_begin` includes the
    independent verdict. For recovery use managed attempts only. Never
    issue interactive proposal approvals or milestone authorizations.
-5. Stop on ambiguity, missing isolation or evidence, host denial, exhausted
-   credits, CLI errors or a scope change. Report the reason and retained
+5. Stop on ambiguity, missing isolation or evidence, permission denial,
+   exhausted credits, CLI errors or a scope change. For a non-CLI stop,
+   if permitted, record `workshop dark pause --reason "<redacted reason>"`.
+   Do not retry a denied tool. Report the reason and retained
    progress. Do not relax permissions. On `complete` report the checked
    tasks, action usage and any unknown credits; this is not PR delivery.
 

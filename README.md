@@ -158,7 +158,8 @@ For development run `uv run python -m unittest discover -s tests -v` and
 ## Session-native dark mode
 
 Interactive initiatives keep their existing gates. `/workshop dark <request>`
-runs only in an active Copilot session with a compatible enforcing host.
+runs in the active Copilot Chat session without a custom host when the
+human explicitly selects the Chat runner in the policy below.
 It does not launch another Copilot process or deliver a PR. Use a
 fresh initiative after intent approval and before assessment. Register
 trusted checks first. The human operator supplies `dark-policy.json` under
@@ -167,6 +168,7 @@ For example, with an illustrative Unix expiry in seconds:
 
 ```json
 {
+  "runner": "copilot-chat",
   "paths": ["src", "tests"],
   "operations": ["session", "assess", "publish", "spec-review", "clarify",
                  "start", "baseline", "verify", "review", "block", "recover"],
@@ -184,7 +186,14 @@ operations without automatic progression. Run
 base, branch, checks and policy fingerprints. Confirm the single `origin`
 push destination separately; only its fingerprint is recorded.
 
-**Host prerequisite:** Workshop cannot sandbox a shell. A trusted host must
+**Copilot Chat:** The manager delegates to separate specialist contexts.
+Copilot's native permissions govern tools outside Workshop. This is not a
+sandbox. No host file is needed. A denial or missing specialist stops work;
+`workshop dark pause --reason "..."` records an interruption for explicit
+resume. Selecting Chat changes the consent fingerprint and cannot convert
+an existing grant.
+
+**Existing policies without `runner`:** A trusted host must
 isolate workers, enforce the same scope (including ignored files), protect
 Git metadata, checks, Workshop records and consent commands from workers,
 and restrict review to independent reviewers. Only that host may expose
@@ -194,8 +203,9 @@ when enforcement ends. This is a trust contract, not proof of isolation;
 do not create a file by hand to simulate support. Without such a host,
 stay in interactive mode.
 
-Only after reviewing the scope, the human runs `workshop dark authorize
-<approval>` with the exact preview fingerprint. Session callers must use
+Only after reviewing the scope, the human authorizes `workshop dark authorize
+<approval>` with the exact preview fingerprint. In Chat the manager can run
+it on explicit approval of that preview. Session callers must use
 `workshop --dark <command>` to reject writes without a grant. On an
 authorized branch even unflagged writes are guarded. Attempts consume
 budget before dispatch, including failed attempts. Inspect the grant and

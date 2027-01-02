@@ -24,7 +24,7 @@ def policy(repo):
     rules = json.loads(read(repo.local / "dark-policy.json"))
     require(
         isinstance(rules, dict)
-        and set(rules) == {"paths", "operations", "expires", "max_actions"},
+        and set(rules) - {"runner"} == {"paths", "operations", "expires", "max_actions"},
         "Expected dark policy paths, operations, expires and max_actions",
     )
     for name in ("expires", "max_actions"):
@@ -38,6 +38,9 @@ def policy(repo):
             f"Invalid dark {name}",
         )
     require(set(rules["operations"]) <= OPERATIONS, "Unsupported dark operation")
+    if "runner" in rules:
+        require(rules["runner"] == "copilot-chat" and "session" in rules["operations"],
+                "Expected copilot-chat runner with the session operation")
     for name in rules["paths"]:
         parts = name.split("/")
         require(
@@ -90,10 +93,12 @@ def check_paths(repo, allowed):
             safe(repo.root / name)
 
 
-def check_host(repo, approval):
+def check_host(repo, grant):
+    if grant["scope"]["policy"].get("runner") == "copilot-chat":
+        return
     # Only the enforcing host may provision or revoke this acknowledgement.
     path = safe(repo.local / "dark-host.json")
-    require(path.is_file() and json.loads(read(path)) == approval,
+    require(path.is_file() and json.loads(read(path)) == grant["approval"],
             "Host restrictions not confirmed for this scope")
 
 
@@ -114,7 +119,7 @@ def consent(flow, args):
     if args.action == "preview":
         return grant
     require(args.approval == token, "Preview changed; obtain fresh authorization")
-    check_host(repo, token)
+    check_host(repo, grant)
     grant.update(authorized=now(), actions=[])
     atomic(path, encode(grant))
     flow.state["dark"] = token
@@ -136,7 +141,7 @@ def revalidate(repo):
     current = scope(repo)
     require(grant["scope"] == current and fingerprint(current) == grant["approval"],
             "Dark authorization scope changed")
-    check_host(repo, grant["approval"])
+    check_host(repo, grant)
     check_paths(repo, current["policy"]["paths"])
     return grant
 
@@ -206,10 +211,21 @@ def advance(repo, grant, resume):
             grant["dispatch"] = {"action": action, "progress": decision["progress"]}
             reserve(repo, grant, "session", **grant["dispatch"])
         info["session"] = {
+            "runner": rules.get("runner", "host"),
             "used": len(grant["actions"]), "limit": rules["max_actions"],
             "paths": rules["paths"], "expires": rules["expires"], "credits": None,
         }
         return info
+
+
+def pause(repo, reason):
+    require(reason.strip(), "Explain why the session stopped")
+    path = grant_path(repo)
+    grant = json.loads(read(path))
+    require("session" in grant["scope"]["policy"]["operations"], "No session grant")
+    grant["stop"] = reason
+    atomic(path, encode(grant))
+    return {"stop": reason}
 
 
 def step(repo, resume):
