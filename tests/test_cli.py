@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import chdir
 from pathlib import Path
@@ -61,6 +62,117 @@ class WorkshopTest(unittest.TestCase):
         decision = self.cli("next")
         self.assertEqual(decision["action"], "assess")
         return self.cli("assess", decision["revision"], "--reason", "Fixture", *flags)
+
+    def dark_setup(self):
+        self.git("remote", "add", "origin", "https://github.com/example/export.git")
+        self.cli("new", "Export", "--intent", self.intent)
+        self.cli("check", "add", "tests", "--", sys.executable, "-c", "pass")
+        self.local = self.repo / ".git/workshop"
+        self.policy = self.local / "dark-policy.json"
+        self.host = self.local / "dark-host.json"
+        self.rules = {
+            "paths": ["src"],
+            "operations": ["assess", "publish"],
+            "expires": int(time.time()) + 3600,
+            "max_actions": 1,
+        }
+        self.policy.write_text(json.dumps(self.rules))
+        self.revision = self.cli("next")["revision"]
+
+    def test_dark_consent_and_limits(self):
+        self.dark_setup()
+        self.assertIn("No dark authorization", self.cli(
+            "--dark", "assess", self.revision, "--reason", "Fixture", code=2
+        ))
+        for changes in ({"max_actions": 0}, {"expires": 1}, {"paths": ["../src"]},
+                        {"operations": ["check"]}, {"paths": [".workshop"]}):
+            self.policy.write_text(json.dumps(self.rules | changes))
+            self.cli("dark", "preview", code=2)
+        self.policy.write_text(json.dumps(self.rules))
+        grant = self.cli("dark", "preview")
+        self.assertEqual(grant["scope"]["intent"], self.revision)
+        self.cli("dark", "authorize", "stale", code=2)
+        self.cli("dark", "authorize", grant["approval"], code=2)
+        self.host.write_text(json.dumps(grant["approval"]))
+        result = self.cli("dark", "authorize", grant["approval"])
+        self.assertEqual(result["approval"], grant["approval"])
+        self.cli("dark", "authorize", grant["approval"], code=2)
+        self.assertIn("not granted", self.cli("check", "remove", "tests", code=2))
+        self.assertIn("tests", self.cli("check", "list"))
+        self.assess()
+        log = next((self.local / "dark").glob("*.json"))
+        self.assertEqual([item["command"] for item in json.loads(log.read_text())["actions"]],
+                         ["assess"])
+        self.assertIn("budget", self.cli("publish", "milestones", "--approval",
+                                         "unused", stdin="1. No", code=2))
+        self.assertFalse((self.repo / ".workshop/export/milestones.md").exists())
+
+    def test_dark_drift_blocks_direct_actions(self):
+        self.dark_setup()
+        token = self.cli("dark", "preview")["approval"]
+        self.host.write_text(json.dumps(token))
+        self.cli("dark", "authorize", token)
+        record = self.repo / ".workshop/export/state.json"
+        before = record.read_bytes()
+
+        def denied():
+            self.cli("assess", self.revision, "--reason", "Fixture", code=2)
+            self.assertEqual(record.read_bytes(), before)
+
+        with chdir(self.repo), patch("workshop.dark.time.time", return_value=self.rules["expires"]):
+            from workshop.dark import revalidate
+
+            with self.assertRaisesRegex(repository.Stop, "expired"):
+                revalidate(repository.Repository())
+        self.host.unlink()
+        denied()
+        self.host.write_text(json.dumps(token))
+        standards = record.parent.parent / "standards.md"
+        standards.write_text("New policy")
+        denied()
+        standards.unlink()
+        for path, replacement in (
+            (self.host, '"other"'),
+            (self.policy, json.dumps(self.rules | {"max_actions": 2})),
+            (self.local / "checks.json", "{}"),
+            (record.parent / "intent.md", "# Different"),
+        ):
+            original = path.read_bytes()
+            path.write_text(replacement)
+            denied()
+            path.write_bytes(original)
+        log = next((self.local / "dark").glob("*.json"))
+        log.rename(log.with_suffix(".missing"))
+        denied()
+        log.with_suffix(".missing").rename(log)
+        self.git("switch", "-q", "main")
+        self.cli("--dark", "check", "remove", "tests", code=2)
+        self.git("switch", "-q", "workshop/export")
+        self.git("remote", "set-url", "--push", "origin", "other")
+        denied()
+        self.git("config", "--unset", "remote.origin.pushurl")
+        outside = self.repo / "src-other"
+        outside.write_text("outside")
+        denied()
+        self.git("add", "src-other")
+        denied()
+        self.git("rm", "-q", "--cached", "src-other")
+        outside.unlink()
+        (self.repo / "src").mkdir()
+        (self.repo / "src/report").write_text("allowed")
+        self.assess()
+
+    def test_dark_base_drift(self):
+        self.dark_setup()
+        token = self.cli("dark", "preview")["approval"]
+        self.host.write_text(json.dumps(token))
+        self.cli("dark", "authorize", token)
+        self.git("switch", "-q", "main")
+        self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                 "commit", "-qm", "drift", "--allow-empty")
+        self.git("switch", "-q", "workshop/export")
+        error = self.cli("assess", self.revision, "--reason", "Fixture", code=2)
+        self.assertIn("base changed", error)
 
     def lightweight_plan(self):
         self.cli("new", "Export", "--intent", self.intent)

@@ -155,6 +155,49 @@ files are outside the code snapshot. An exhausted budget requires escalation.
 For development run `uv run python -m unittest discover -s tests -v` and
 `uv build` from the Workshop checkout.
 
+## Dark authorization (CLI foundation)
+
+Interactive initiatives keep their existing gates. This first milestone
+adds bounded consent, not a session runner or automated delivery. Use a
+fresh initiative after intent approval and before assessment. Register
+trusted checks first. The human operator supplies `dark-policy.json` under
+the worktree Git metadata directory returned by `git rev-parse --git-path workshop`.
+For example, with an illustrative Unix expiry in seconds:
+
+```json
+{
+  "paths": ["src", "tests"],
+  "operations": ["assess", "publish", "spec-review"],
+  "expires": 1893456000,
+  "max_actions": 12
+}
+```
+
+Paths are repository-relative files or directory trees, not globs. Commands
+are denied unless listed; the example permits planning only. Run
+`workshop dark preview` and inspect the intent, paths, operations, expiry,
+base, branch, checks and policy fingerprints. Confirm the single `origin`
+push destination separately; only its fingerprint is recorded.
+
+**Host prerequisite:** Workshop cannot sandbox a shell. A trusted host must
+isolate workers, enforce the same scope (including ignored files), protect
+Git metadata, checks, Workshop records and consent commands from workers,
+and restrict review to independent reviewers. Only that host may expose
+`dark-host.json` beside the policy, containing the preview fingerprint as
+a JSON string while those controls are active. It must revoke the file
+when enforcement ends. This is a trust contract, not proof of isolation;
+do not create a file by hand to simulate support. Without such a host,
+stay in interactive mode.
+
+Only after reviewing the scope, the human runs `workshop dark authorize
+<approval>` with the exact preview fingerprint. Session callers must use
+`workshop --dark <command>` to reject writes without a grant. On an
+authorized branch even unflagged writes are guarded. Attempts consume
+budget before dispatch, including failed attempts. Inspect the grant and
+action history under `workshop/dark/` in Git metadata. Expiry, drift,
+exhaustion or lost host confirmation stop writes; do not delete records
+to reset the budget. Read-only status and history remain available.
+
 ## Workshop pipeline
 
 [![Workshop pipeline: human-guided planning, autonomous implementation and post-implementation quality gates](docs/workshop-pipeline.svg)](docs/workshop-pipeline.svg)

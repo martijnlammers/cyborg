@@ -5,7 +5,7 @@ import sys
 from importlib.metadata import version
 from pathlib import Path
 
-from . import checks
+from . import checks, dark
 from .repository import Repository, Stop, encode, read, require
 from .specs import STAGES, template
 from .workflow import Workflow, workflow_status
@@ -14,7 +14,12 @@ from .workflow import Workflow, workflow_status
 def parser():
     root = argparse.ArgumentParser(prog="workshop", description=__doc__)
     root.add_argument("--version", action="version", version=version("workshop-cli"))
+    root.add_argument("--dark", action="store_true", help="Require dark authority for writes")
     commands = root.add_subparsers(dest="command", required=True)
+    consent = commands.add_parser("dark", help="Preview or authorize bounded session work")
+    actions = consent.add_subparsers(dest="action", required=True)
+    actions.add_parser("preview")
+    actions.add_parser("authorize").add_argument("approval")
     commands.add_parser("init", help="Install skills under .agents/skills")
     commands.add_parser("update", help="Update unmodified managed skills")
     commands.add_parser("list", help="List initiatives in this checkout")
@@ -139,6 +144,9 @@ def parser():
 
 def dispatch(repo, args):
     cmd = args.command
+    if cmd == "dark":
+        return dark.consent(Workflow(repo), args)
+    dark.guard(repo, args)
     if cmd in ("init", "update"):
         return repo.install(cmd == "update")
     if cmd == "list":
