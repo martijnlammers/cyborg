@@ -155,10 +155,11 @@ files are outside the code snapshot. An exhausted budget requires escalation.
 For development run `uv run python -m unittest discover -s tests -v` and
 `uv build` from the Workshop checkout.
 
-## Dark authorization (CLI foundation)
+## Session-native dark mode
 
-Interactive initiatives keep their existing gates. This first milestone
-adds bounded consent, not a session runner or automated delivery. Use a
+Interactive initiatives keep their existing gates. `/workshop dark <request>`
+runs only in an active Copilot session with a compatible enforcing host.
+It does not launch another Copilot process or deliver a PR. Use a
 fresh initiative after intent approval and before assessment. Register
 trusted checks first. The human operator supplies `dark-policy.json` under
 the worktree Git metadata directory returned by `git rev-parse --git-path workshop`.
@@ -167,14 +168,18 @@ For example, with an illustrative Unix expiry in seconds:
 ```json
 {
   "paths": ["src", "tests"],
-  "operations": ["assess", "publish", "spec-review"],
+  "operations": ["session", "assess", "publish", "spec-review", "clarify",
+                 "start", "baseline", "verify", "review", "block", "recover"],
   "expires": 1893456000,
-  "max_actions": 12
+  "max_actions": 80
 }
 ```
 
 Paths are repository-relative files or directory trees, not globs. Commands
-are denied unless listed; the example permits planning only. Run
+are denied unless listed. `session` opts into isolated handoffs and, with
+`start`, automatic approval of independently reviewed proposals, the pinned
+standards and successive milestones. Omitting `session` retains manual CLI
+operations without automatic progression. Run
 `workshop dark preview` and inspect the intent, paths, operations, expiry,
 base, branch, checks and policy fingerprints. Confirm the single `origin`
 push destination separately; only its fingerprint is recorded.
@@ -197,6 +202,17 @@ budget before dispatch, including failed attempts. Inspect the grant and
 action history under `workshop/dark/` in Git metadata. Expiry, drift,
 exhaustion or lost host confirmation stop writes; do not delete records
 to reset the budget. Read-only status and history remain available.
+
+After consent, invoke `/workshop dark` to start or resume. The manager
+calls `workshop dark step --resume` once per explicit invocation and
+`workshop dark step` between assignments. These are **not** status commands:
+each handoff, automatic approval and attempted worker write costs one
+action. The CLI reserves enough capacity for an assignment and its result
+before dispatch. `workshop next --context` inspects without advancing.
+After an interruption, review findings, checks and consumed actions persist;
+an open review is interrupted rather than accepted. Blocked, repeated or
+out-of-scope decisions stop the session. Credit accounting remains with
+the host; unavailable credit usage is reported as unknown, not zero.
 
 ## Workshop pipeline
 

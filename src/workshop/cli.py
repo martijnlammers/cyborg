@@ -20,6 +20,8 @@ def parser():
     actions = consent.add_subparsers(dest="action", required=True)
     actions.add_parser("preview")
     actions.add_parser("authorize").add_argument("approval")
+    step = actions.add_parser("step", help="Reserve the next isolated session assignment")
+    step.add_argument("--resume", action="store_true", help="Resume after an interruption")
     commands.add_parser("init", help="Install skills under .agents/skills")
     commands.add_parser("update", help="Update unmodified managed skills")
     commands.add_parser("list", help="List initiatives in this checkout")
@@ -145,6 +147,8 @@ def parser():
 def dispatch(repo, args):
     cmd = args.command
     if cmd == "dark":
+        if args.action == "step":
+            return dark.step(repo, args.resume)
         return dark.consent(Workflow(repo), args)
     dark.guard(repo, args)
     if cmd in ("init", "update"):

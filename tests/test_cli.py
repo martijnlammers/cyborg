@@ -174,6 +174,109 @@ class WorkshopTest(unittest.TestCase):
         error = self.cli("assess", self.revision, "--reason", "Fixture", code=2)
         self.assertIn("base changed", error)
 
+    def start_session(self, budget=80):
+        self.dark_setup()
+        self.rules.update(max_actions=budget, operations=[
+            "session", "assess", "publish", "spec-review", "start", "baseline",
+            "verify", "review", "block", "recover", "clarify",
+        ])
+        self.policy.write_text(json.dumps(self.rules))
+        token = self.cli("dark", "preview")["approval"]
+        self.host.write_text(json.dumps(token))
+        self.cli("dark", "authorize", token)
+        self.log = next((self.local / "dark").glob("*.json"))
+
+    def step(self, action, *args):
+        context = self.cli("dark", "step", *args)
+        self.assertEqual(context["decision"]["action"], action)
+        return context
+
+    def test_dark_session(self):
+        self.start_session()
+        self.cli("assess", self.revision, "--reason", "No dispatch", code=2)
+        self.step("assess", "--resume")
+        self.assess()
+        tasks = {}
+        for n in (1, 2):
+            tasks[f"{n:02}"] = self.task_text(n)
+        for attempt in ("changes", "ready"):
+            self.step("define_milestones")
+            self.publish("milestones", "# Plan\n\n1. Export.\n2. Import.\n")
+            self.step("define_architecture")
+            self.publish("architecture", f"# Design\nA01: Stream {attempt}.\n")
+            self.step("define_tasks")
+            revision = self.publish("tasks", json.dumps(tasks))["revision"]
+            self.step("spec_review")
+            self.cli("spec-review", attempt, revision, "--reason", "Review")
+        for n in ("01", "02"):
+            self.assertEqual(self.step("start")["authorized_milestone"], n)
+            self.cli("start", n)
+            self.step("baseline")
+            self.cli("baseline")
+            self.step("verify")
+            self.cli("verify")
+            self.step("review_begin")
+            self.cli("review", "begin")
+            if n == "01":
+                self.cli("review", "changes", "--reason", "Missing output")
+                initial = self.step("verify")
+                (self.repo / "src").mkdir()
+                (self.repo / "src/report").write_text("repair")
+                resumed = self.step("verify", "--resume")
+                self.assertEqual(initial["active"], resumed["active"])
+                self.assertEqual(resumed["active"]["findings"], "Missing output")
+                self.assertGreater(resumed["session"]["used"], initial["session"]["used"])
+                self.cli("verify")
+                self.step("review_begin")
+                self.cli("review", "begin")
+            else:
+                interrupted = self.step("verify", "--resume")
+                self.assertNotIn("verification", interrupted["active"])
+                self.assertEqual(interrupted["reviews"][-1]["verdict"], "interrupt")
+                self.cli("verify")
+                self.step("review_begin")
+                self.cli("review", "begin")
+            self.cli("review", "pass", "--reason", "Observed output")
+        result = self.step("complete")
+        self.assertEqual(result["completed"], ["M01-T01", "M02-T01"])
+        self.assertEqual(result["rounds"], {"M01-T01": 2, "M02-T01": 2})
+
+    def task_text(self, n):
+        title = "Export" if n == 1 else "Import"
+        return f"""# Milestone {n}: {title}
+Source: [Milestone {n}](../../milestones.md) - {title}.
+
+- [ ] **M{n:02}-T01 - {title} data**
+  - Given: a data source
+  - When: streaming
+  - Then: A01 holds
+  - Expected result: complete output
+  - Evidence: output
+"""
+
+    def test_dark_session_stops(self):
+        self.start_session(4)
+        self.step("assess")
+        self.assertIn("progress", self.cli("dark", "step", code=2))
+        self.assertIn("progress", json.loads(self.log.read_text())["stop"])
+        self.host.unlink()
+        self.assertIn("Host", self.cli("dark", "step", "--resume", code=2))
+        self.assertEqual(len(json.loads(self.log.read_text())["actions"]), 1)
+        self.host.write_text(json.dumps(json.loads(self.log.read_text())["approval"]))
+        self.step("assess", "--resume")
+        self.assess()
+        self.assertIn("budget", self.cli("dark", "step", code=2))
+        self.assertEqual(len(json.loads(self.log.read_text())["actions"]), 3)
+
+    def test_dark_session_clarification(self):
+        self.start_session()
+        self.step("assess")
+        self.assess()
+        self.step("define_milestones")
+        self.cli("clarify", "--reason", "Missing target")
+        self.assertIn("Missing target", self.cli("dark", "step", code=2))
+        self.assertIn("Missing target", self.cli("dark", "step", "--resume", code=2))
+
     def lightweight_plan(self):
         self.cli("new", "Export", "--intent", self.intent)
         self.assert_route("assess", "workshop-assess", False)

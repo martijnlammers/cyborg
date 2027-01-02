@@ -181,6 +181,8 @@ class Workflow:
             "rounds": state["rounds"],
             "active": None,
         }
+        if state.get("dark"):
+            info["dark"] = True
         if self.active:
             info["active"] = {
                 k: v for k, v in self.active.items() if k not in ("original", "restart")

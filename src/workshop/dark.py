@@ -4,13 +4,14 @@ import json
 import time
 
 from . import checks
-from .repository import atomic, encode, file_hash, fingerprint, git, now, read, require, safe
+from .repository import Stop, atomic, encode, file_hash, fingerprint, git, now, read, require, safe
 from .specs import policy_files
+from .workflow import Workflow, workflow_status
 
 
 OPERATIONS = {
     "assess", "publish", "spec-review", "start", "baseline", "verify", "review",
-    "escalate", "block", "recover", "clarify",
+    "escalate", "block", "recover", "clarify", "session",
 }
 READ_ONLY = {"list", "history", "status", "next", "preview", "template"}
 
@@ -140,6 +141,92 @@ def revalidate(repo):
     return grant
 
 
+def reserve(repo, grant, cmd, **details):
+    rules = grant["scope"]["policy"]
+    require(len(grant["actions"]) < rules["max_actions"], "Dark action budget exhausted")
+    grant["actions"].append({"command": cmd, "time": now(), **details})
+    atomic(grant_path(repo), encode(grant))
+
+
+def assignment(action):
+    if action.startswith("define_"):
+        return "publish"
+    if action == "review_begin":
+        return "review"
+    if action.startswith("recover_") or action.endswith("_candidate"):
+        return "recover"
+    return "spec-review" if action == "spec_review" else action
+
+
+def advance(repo, grant, resume):
+    rules = grant["scope"]["policy"]
+    require("session" in rules["operations"], "Session operation not granted")
+    require(repo.current().get("dark") == grant["approval"], "Incomplete dark consent")
+    prior = grant.get("dispatch")
+    if grant.get("stop"):
+        require(resume, grant["stop"])
+    grant.pop("stop", None)
+    while True:
+        info = workflow_status(repo, context=True)
+        decision = info["decision"]
+        action = decision["action"]
+        if prior and prior["progress"] == decision.get("progress"):
+            require(resume and not prior.get("submitted"), "No workflow progress")
+        if action in ("approve_proposal", "approve_policy", "authorize"):
+            require("start" in rules["operations"], "Implementation not granted")
+            flow = Workflow(repo)
+            require(not flow.state.get("suspended"), "Escalated scope needs human review")
+            reserve(repo, grant, action, revision=info["revisions"]["tasks"],
+                    milestone=decision.get("milestone"))
+            if action == "authorize":
+                flow.authorize(decision["milestone"])
+            elif action == "approve_policy":
+                flow.approve("policy", info["policy"])
+            else:
+                flow.approve("proposal", decision["revision"])
+            continue
+        grant.pop("dispatch", None)
+        if action == "complete":
+            atomic(grant_path(repo), encode(grant))
+        else:
+            require(not decision["requires_human_input"] and decision["specialist"],
+                    decision["reason"])
+            require(action not in ("review_verdict", "review_interrupt") or resume,
+                    "Unfinished review; resume to interrupt it")
+            if action in ("review_verdict", "review_interrupt"):
+                reserve(repo, grant, "review", verdict="interrupt")
+                Workflow(repo).review("interrupt", "Session interrupted", [])
+                continue
+            operation = assignment(action)
+            require(operation in rules["operations"], f"Operation not granted: {operation}")
+            # A reviewer must be able to both open and close its round.
+            needed = 3 if action == "review_begin" else 2
+            require(len(grant["actions"]) + needed <= rules["max_actions"],
+                    "Insufficient dark action budget for handoff")
+            grant["dispatch"] = {"action": action, "progress": decision["progress"]}
+            reserve(repo, grant, "session", **grant["dispatch"])
+        info["session"] = {
+            "used": len(grant["actions"]), "limit": rules["max_actions"],
+            "paths": rules["paths"], "expires": rules["expires"], "credits": None,
+        }
+        return info
+
+
+def step(repo, resume):
+    path = grant_path(repo)
+    require(path.is_file(), "No dark authorization on this branch")
+    try:
+        grant = revalidate(repo)
+        require(grant, "No dark authorization on this branch")
+        return advance(repo, grant, resume)
+    except (Stop, OSError, ValueError, KeyError, TypeError) as error:
+        # Reload so a stop never refunds actions already reserved on disk.
+        grant = json.loads(read(path))
+        grant["stop"] = str(error)
+        atomic(path, encode(grant))
+        raise
+
+
 def guard(repo, args):
     cmd = args.command
     if cmd in READ_ONLY or (cmd == "check" and args.action == "list"):
@@ -151,7 +238,27 @@ def guard(repo, args):
     require(repo.current().get("dark") == grant["approval"], "Incomplete dark consent")
     rules = grant["scope"]["policy"]
     require(cmd in rules["operations"], f"Operation not granted: {cmd}")
-    require(len(grant["actions"]) < rules["max_actions"], "Dark action budget exhausted")
-    # Reserve before dispatch so failed or interrupted attempts cannot be replayed for free.
-    grant["actions"].append({"command": cmd, "time": now()})
-    atomic(grant_path(repo), encode(grant))
+    if "session" in rules["operations"]:
+        pending = grant.get("dispatch")
+        require(pending and not grant.get("stop"), "No active dark assignment")
+        action = pending["action"]
+        decision = Workflow(repo).status()["decision"]
+        closing = (action == "review_begin" and cmd == "review"
+                   and decision["action"] in ("review_verdict", "review_interrupt"))
+        editing_candidate = (action in ("recover_milestones", "recover_architecture",
+                                        "recover_tasks") and decision["action"] == action)
+        require(closing or (not pending.get("submitted") and
+                            (editing_candidate or decision.get("progress") == pending["progress"])),
+                "Stale dark assignment")
+        allowed = {assignment(action)}
+        if action.startswith("define_"):
+            allowed.add("clarify")
+        if action == "verify":
+            allowed.add("block")
+        require(cmd in allowed, "Command outside current assignment")
+        if cmd == "publish":
+            require(action == f"define_{args.stage}", "Wrong planning stage")
+        if cmd == "recover" and args.action == "begin":
+            require(args.managed, "Dark recovery requires managed review")
+        pending["submitted"] = True
+    reserve(repo, grant, cmd)
