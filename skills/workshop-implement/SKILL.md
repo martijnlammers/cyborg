@@ -28,6 +28,8 @@ When the initiative contains `state.json`, the following controls replace
 manual task selection, baseline bookkeeping and state changes below:
 
 - Check `workshop status` for the correct slug, approvals and next action.
+  A Ready verdict alone is not consent. At `approve_proposal` return to the
+  manager for the user's decision before seeking milestone authorization.
   Resolve missing reviews as described below. Never register or weaken
   checks yourself. Stop on mismatches or unavailable controls.
 - If `workshop next` requests authorization, run `workshop authorize <NN>`

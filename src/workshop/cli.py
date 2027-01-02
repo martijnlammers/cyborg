@@ -37,7 +37,10 @@ def parser():
     draft.add_argument("--count", type=int, default=1)
     draft.add_argument("--milestone", type=int)
     commands.add_parser(
-        "resume", help="Resume an incomplete review after human intervention"
+        "resume", help="Resume paused planning or review after human intervention"
+    ).add_argument("--reason", required=True)
+    commands.add_parser(
+        "clarify", help="Pause automatic planning for a necessary decision"
     ).add_argument("--reason", required=True)
     new = commands.add_parser("new", help="Create a branch for an approved intent")
     new.add_argument("title")
@@ -51,7 +54,7 @@ def parser():
     new.add_argument("--base")
     for name, help_text in (
         ("preview", "Fingerprint a proposed specification from stdin without saving"),
-        ("publish", "Save the approved specification from stdin and record approval"),
+        ("publish", "Save an approved intent or a previewed planning draft"),
     ):
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("stage", choices=STAGES)
@@ -65,8 +68,11 @@ def parser():
     approve = commands.add_parser(
         "approve", help="Record human approval of an exact revision"
     )
-    approve.add_argument("stage", choices=(*STAGES, "policy"))
+    approve.add_argument("stage", choices=("intent", "proposal", "policy"))
     approve.add_argument("revision")
+    reject = commands.add_parser("reject", help="Return a reviewed proposal to Refine")
+    reject.add_argument("revision")
+    reject.add_argument("--reason", required=True)
     spec = commands.add_parser(
         "spec-review", help="Record the specification reviewer verdict"
     )
@@ -160,8 +166,12 @@ def dispatch(repo, args):
         return flow.state["events"]
     if cmd == "resume":
         return flow.resume(args.reason)
+    if cmd == "clarify":
+        return flow.clarify(args.reason)
     if cmd == "approve":
         return flow.approve(args.stage, args.revision)
+    if cmd == "reject":
+        return flow.reject(args.revision, args.reason)
     if cmd == "spec-review":
         return flow.spec_review(args.verdict, args.revision, args.reason)
     if cmd in ("authorize", "start", "policy-review"):

@@ -146,11 +146,21 @@ class Repository:
                 "Invalid transaction path",
             )
             current = file_hash(path)
-            if current != digest(text.encode()):
+            if text is None:
+                require(
+                    path.is_relative_to(self.folder)
+                    and path.name == "tasks.md"
+                    and before,
+                    "Invalid retired task file",
+                )
+            if current != (digest(text.encode()) if text is not None else None):
                 require(current == before, f"Concurrent change during recovery: {name}")
                 writes.append((path, text))
         for path, text in writes:
-            atomic(path, text)
+            if text is None:
+                path.unlink()
+            else:
+                atomic(path, text)
         self.journal.unlink()
 
     def install(self, update):
@@ -254,6 +264,7 @@ class Repository:
             "base": self.branch,
             "base_commit": head,
             "approvals": {"intent": revision},
+            "drafts": {"intent": revision},
             "completed": [],
             "rounds": {},
             "blockers": {},

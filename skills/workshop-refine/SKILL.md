@@ -10,7 +10,7 @@ Skip the next paragraph unless Workshop Manager explicitly delegated this
 assignment in the current turn.
 
 On a [managed handoff](../workshop/SKILL.md#managed-handoff), return the
-technical question, exact plan awaiting approval, blocker or saved plan
+technical question, blocker or saved plan
 revision as **Refine → Workshop Manager** and stop. This also replaces
 direct reporting to Unblock during recovery.
 For `recover_milestones`, reassess only the candidate. After a successful
@@ -85,7 +85,16 @@ a new managed node using a dedicated account and key:
 5. Verify that the controller can connect to the node as `ansible` using the key without a password prompt.
 ```
 
-## Save on approval
+## Save the plan
+
+For managed `define_milestones`, apply review or rejection feedback from
+status to the existing plan, preserving intent and unaffected decisions.
+If clarification is essential, record `workshop clarify --reason "<question>"`
+and return the question. Otherwise preview and publish as below immediately,
+even if the plan is unchanged and only downstream work needs revision.
+Return the revision and changes, not the draft. Instructions to display,
+discuss approval or wait for consent below apply only to standalone use.
+Publication saves a draft, not proposal approval.
 
 For an initiative with `state.json`, check `workshop status` for the
 correct slug and approved intent. For new plans use `workshop template milestones --count <N>`.

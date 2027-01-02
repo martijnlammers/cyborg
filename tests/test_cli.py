@@ -82,8 +82,21 @@ class WorkshopTest(unittest.TestCase):
                 hashlib.sha256(text.encode()).digest(),
             )
         state = json.loads((folder / "state.json").read_text())
-        self.assertEqual(state["approvals"], self.cli("status")["revisions"])
+        self.assertEqual(set(state["approvals"]), {"intent"})
+        self.assertEqual(state["drafts"], self.cli("status")["revisions"])
         self.assertEqual(self.cli("next")["action"], "spec_review")
+        self.cli(
+            "spec-review",
+            "changes",
+            state["drafts"]["tasks"],
+            "--reason",
+            "Combine milestones",
+        )
+        self.publish("milestones", "1. Export data.\n")
+        self.assertFalse((folder / "milestones/02/tasks.md").exists())
+        self.publish("architecture", "A01: Stream output.")
+        self.publish("tasks", json.dumps({"01": tasks["01"]}))
+        self.assert_route("spec_review", "workshop-review-specs", False)
 
     def specification_snapshot(self):
         return {
@@ -171,10 +184,7 @@ Source: [Milestone 1](../../milestones.md) - Export data.
   - Expected result: complete output
   - Evidence: output
 """)
-        revisions = self.cli("status")["revisions"]
-        for stage in ("milestones", "architecture", "tasks"):
-            self.cli("approve", stage, revisions[stage])
-        self.cli("spec-review", "ready", revisions["tasks"], "--reason", "Covered")
+        self.publish_plan()
         self.cli(
             "check",
             "add",
@@ -195,6 +205,19 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         (self.repo / "export").write_text("result")
         self.cli("verify")
 
+    def publish_plan(self, ready=True):
+        for stage in ("milestones", "architecture"):
+            self.publish(stage, (self.folder / f"{stage}.md").read_text())
+        tasks = {
+            path.parent.name: path.read_text()
+            for path in self.folder.glob("milestones/*/tasks.md")
+        }
+        revision = self.publish("tasks", json.dumps(tasks))["revision"]
+        if ready:
+            self.cli("spec-review", "ready", revision, "--reason", "Covered")
+            self.cli("approve", "proposal", revision)
+        return revision
+
     def assert_route(self, action, specialist, human):
         decision = self.cli("next")
         self.assertEqual(self.cli("status")["decision"], decision)
@@ -211,17 +234,22 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         )
         self.cli("new", "Export", "--intent", self.intent)
         self.assertEqual(
-            self.assert_route("define_milestones", "workshop-refine", True)[
+            self.assert_route("define_milestones", "workshop-refine", False)[
                 "initiative"
             ],
             "export",
         )
+        self.cli("clarify", "--reason", "Which format?")
+        self.assertEqual(
+            self.assert_route("blocked", None, True)["reason"], "Which format?"
+        )
+        self.cli("resume", "--reason", "CSV")
+        self.assert_route("define_milestones", "workshop-refine", False)
         plan = self.repo / ".workshop/export/milestones.md"
         plan.write_text("1. Export data.")
-        gate = self.assert_route("approve_milestones", "workshop-refine", True)
-        self.assertEqual(gate["after_approval"], "workshop-architect")
-        self.cli("approve", "milestones", self.cli("status")["revisions"]["milestones"])
-        self.assert_route("define_architecture", "workshop-architect", True)
+        self.assert_route("define_milestones", "workshop-refine", False)
+        self.publish("milestones", plan.read_text())
+        self.assert_route("define_architecture", "workshop-architect", False)
         plan.write_text("invalid")
         self.assert_route("blocked", None, True)
 
@@ -284,7 +312,7 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.publish("intent", self.intent.read_text(), "--title", "Export")
         self.publish("milestones", "1. Export data.\n")
         before = self.specification_snapshot()
-        decision = self.assert_route("define_architecture", "workshop-architect", True)
+        decision = self.assert_route("define_architecture", "workshop-architect", False)
         self.assertEqual(decision["initiative"], "export")
         self.assertEqual(self.specification_snapshot(), before)
 
@@ -300,10 +328,7 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.tasks.write_text(
             self.tasks.read_text() + "- [ ]" + task.replace("T01", "T02")
         )
-        revisions = self.cli("status")["revisions"]
-        for stage in ("milestones", "architecture", "tasks"):
-            self.cli("approve", stage, revisions[stage])
-        self.cli("spec-review", "ready", revisions["tasks"], "--reason", "Covered")
+        self.publish_plan()
         record = self.folder / "state.json"
         before = record.read_bytes()
         self.cli("start", "01", code=2)
@@ -354,17 +379,59 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.cli("authorize", "02")
         self.assertEqual(self.cli("start")["key"], "M02-T01")
 
-    def test_rejected_specification_does_not_repeat_review(self):
+    def test_rejected_proposal_requires_fresh_review_and_consent(self):
         self.setup_plan()
-        self.cli("authorize", "1")
-        revision = self.cli("status")["revisions"]["tasks"]
-        self.cli("spec-review", "changes", revision, "--reason", "Missing scenario")
-        self.assertEqual(
-            self.assert_route("blocked", None, True)["reason"], "Missing scenario"
+        old = self.publish_plan(ready=False)
+        self.cli("approve", "proposal", old, code=2)
+        self.cli("spec-review", "ready", old, "--reason", "Covered")
+        self.assert_route("approve_proposal", "workshop-review-specs", True)
+        self.cli("authorize", "1", code=2)
+        self.cli("reject", old, "--reason", "Include units")
+        self.assert_route("define_milestones", "workshop-refine", False)
+        self.assertEqual(self.cli("status")["feedback"]["reason"], "Include units")
+        self.cli("approve", "proposal", old, code=2)
+        self.tasks.write_text(
+            self.tasks.read_text().replace("A01 holds", "Include units")
         )
+        revision = self.publish_plan(ready=False)
+        self.cli("spec-review", "ready", old, "--reason", "Stale", code=2)
         self.cli("spec-review", "ready", revision, "--reason", "Rechecked")
+        self.cli("approve", "proposal", old, code=2)
+        self.cli("approve", "proposal", revision)
         self.assert_route("authorize", "workshop-implement", True)
         self.cli("start", code=2)
+
+    def test_review_feedback_and_pause(self):
+        self.setup_plan()
+        revision = self.publish_plan(ready=False)
+        self.cli("spec-review", "changes", revision, "--reason", "Missing scenario")
+        self.assert_route("define_milestones", "workshop-refine", False)
+        self.tasks.write_text(self.tasks.read_text() + "\nPartial fix\n")
+        revision = self.publish_plan(ready=False)
+        self.cli("spec-review", "changes", revision, "--reason", "Missing scenario")
+        self.assert_route("blocked", None, True)
+        self.cli("resume", "--reason", "Clarified scenario")
+        self.assert_route("define_milestones", "workshop-refine", False)
+        self.tasks.write_text(self.tasks.read_text() + "\nRevised\n")
+        revision = self.publish_plan(ready=False)
+        self.cli("spec-review", "incomplete", revision, "--reason", "Need evidence")
+        self.assert_route("blocked", None, True)
+        self.cli("resume", "--reason", "Evidence supplied")
+        self.assert_route("spec_review", "workshop-review-specs", False)
+
+    def test_legacy_resume(self):
+        self.setup_plan()
+        record = self.folder / "state.json"
+        state = json.loads(record.read_text())
+        state["approvals"] = self.cli("status")["revisions"]
+        state.pop("drafts", None)
+        record.write_text(json.dumps(state))
+        self.assert_route("approve_proposal", "workshop-review-specs", True)
+        state["authorized_milestone"] = "01"
+        record.write_text(json.dumps(state))
+        self.assert_route("start", "workshop-implement", False)
+        self.cli("start")
+        self.assert_route("baseline", "workshop-implement", False)
 
     def test_templates_and_dependency_order(self):
         self.cli("new", "Export", "--intent", self.intent)
@@ -380,9 +447,10 @@ Source: [Milestone 1](../../milestones.md) - Export data.
                 )
             path.write_text(text)
             self.cli("template", stage, *extra, code=2)
-            revision = self.cli("status")["revisions"][stage]
-            self.cli("approve", stage, revision)
+            content = json.dumps({"01": text}) if stage == "tasks" else text
+            revision = self.publish(stage, content)["revision"]
         self.cli("spec-review", "ready", revision, "--reason", "Reviewed")
+        self.cli("approve", "proposal", revision)
         self.assertEqual(self.cli("status")["task"], "M01-T02")
 
     def test_changed_check_suite_requires_new_baseline(self):
@@ -400,8 +468,7 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.publish("milestones", "1. Export.\n2. Count.\n")
         architecture = folder / "architecture.md"
         architecture.write_text("A01: Stream data.")
-        revision = self.cli("status")["revisions"]["architecture"]
-        self.cli("approve", "architecture", revision)
+        self.publish("architecture", architecture.read_text())
         documents = {}
         for number in ("01", "02"):
             draft = self.cli("template", "tasks", "--milestone", number)
@@ -543,7 +610,7 @@ Source: [Milestone 1](../../milestones.md) - Export data.
     def test_dependent_approval_and_cycle(self):
         self.setup_plan()
         (self.folder / "architecture.md").write_text("A01: Revised decision.")
-        self.assertEqual(self.cli("status")["next"], "approve architecture")
+        self.assertEqual(self.cli("status")["next"], "define architecture")
         self.cli("start", code=2)
         self.tasks.write_text(self.tasks.read_text() + "  - Depends on: M01-T01\n")
         self.assertIn("Circular", self.cli("status")["problem"])
@@ -627,6 +694,7 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.assert_route("spec_review", "workshop-review-specs", False)
         revision = self.cli("status")["revisions"]["tasks"]
         self.cli("spec-review", "ready", revision, "--reason", "Covered")
+        self.cli("approve", "proposal", revision)
         self.assert_route("authorize", "workshop-implement", True)
         self.assertEqual(self.cli("next", "--feedback")["action"], "authorize")
         self.cli("authorize", "01")
