@@ -87,7 +87,8 @@ a new managed node using a dedicated account and key:
 
 ## Save the plan
 
-For an initiative with `state.json`, check `workshop status` for the
+For an initiative with `state.json`, check the manager's current snapshot
+(standalone: `workshop status`) for the
 correct slug and approved intent. For new plans use `workshop template milestones --count <N>`.
 Use consecutive `1. Title` lines starting at 1. Preview the exact UTF-8
 Markdown on stdin with `workshop preview milestones`. Publish only with

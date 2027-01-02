@@ -51,6 +51,11 @@ the recorded events. `workshop next` returns just the `decision` object from
 reason and applicable milestone/task IDs. Both commands use the same routing
 logic. On a base branch such as `main`, both commands offer discovery even
 when the checkout contains initiatives from other branches.
+`workshop next --context` returns the status with its nested `decision`
+in one locked read. It adds planning `clarifications` (questions and
+answers) or active-task `reviews` (prior verdicts), not the entire history.
+The manager shares this snapshot with specialists and reuses available
+documents only while their revisions and completion state match.
 A missing document needs drafting, not approval. Stop on errors or
 blocked decisions rather than guessing the next specialist. For example:
 
@@ -271,7 +276,7 @@ initiatives, record the agreed revisions as described above.
 
 Start with `/workshop Users need to analyze readings offline` or use
 `/workshop` on an initiative branch to resume. The manager consults
-`workshop next` and introduces the responsible specialist. In a fresh chat,
+`workshop next --context` and introduces the responsible specialist. In a fresh chat,
 it resumes from saved drafts and recorded workflow state, not from
 unsaved drafts. For example, after milestone publication, `/workshop` introduces
 Architect without requiring you to repeat the initiative name. You can still
@@ -299,13 +304,13 @@ It stops at the next authorization gate. Requesting status alone does not
 start work.
 
 Bare `/workshop` resumes the authorized milestone even between tasks.
-The manager checks `workshop next --since <progress>` after automatic
+The manager checks `workshop next --context --since <progress>` after automatic
 assignments. An unchanged decision with no new evidence stops coordination
 rather than repeatedly invoking the same specialist.
 
 After delivery, give `/workshop` feedback and identify the milestone to
-recheck. The manager uses `workshop next --feedback` and `workshop status
---feedback` to request QA without reopening work. Policy changes still
+recheck. The manager uses `workshop next --context --feedback` to request
+QA without reopening work. Policy changes still
 require approval; only confirmed violations are reopened for repair.
 
 ### Workshop Discover

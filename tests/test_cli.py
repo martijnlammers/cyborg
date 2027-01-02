@@ -244,7 +244,13 @@ Source: [Milestone 1](../../milestones.md) - Export data.
             self.assert_route("blocked", None, True)["reason"], "Which format?"
         )
         self.cli("resume", "--reason", "CSV")
-        self.assert_route("define_milestones", "workshop-refine", False)
+        decision = self.assert_route("define_milestones", "workshop-refine", False)
+        context = self.cli("next", "--context")
+        self.assertEqual(context["decision"], decision)
+        self.assertEqual(
+            [event["reason"] for event in context["clarifications"]],
+            ["Which format?", "CSV"],
+        )
         plan = self.repo / ".workshop/export/milestones.md"
         plan.write_text("1. Export data.")
         self.assert_route("define_milestones", "workshop-refine", False)
@@ -286,6 +292,10 @@ Source: [Milestone 1](../../milestones.md) - Export data.
         self.cli("verify", code=1)
         self.assertIn(
             "No workflow progress", self.cli("next", "--since", previous, code=2)
+        )
+        self.assertIn(
+            "No workflow progress",
+            self.cli("next", "--context", "--since", previous, code=2),
         )
         (self.repo / "export").touch()
         self.cli("verify")
@@ -352,6 +362,7 @@ Source: [Milestone 1](../../milestones.md) - Export data.
             self.assertEqual(self.cli("start")["key"], key)
             baseline = self.cli("baseline")["result"]["id"]
             first = self.cli("verify")["result"]["id"]
+            self.assertEqual(self.cli("next", "--context")["reviews"], [])
             if key == "M01-T01":
                 self.cli("review", "begin")
                 self.cli("review", "changes", "--reason", "Output is empty")
@@ -361,8 +372,12 @@ Source: [Milestone 1](../../milestones.md) - Export data.
                 self.cli("review", "begin", code=2)
                 (self.repo / "export").write_text("result")
                 self.assertNotEqual(self.cli("verify")["result"]["id"], first)
-                active = self.cli("status")["active"]
-                self.assertEqual(active["baseline"]["id"], baseline)
+                context = self.cli("next", "--context")
+                self.assertEqual(context["active"]["baseline"]["id"], baseline)
+                self.assertEqual(
+                    [(r["evidence"], r["reason"]) for r in context["reviews"]],
+                    [(first, "Output is empty")],
+                )
             self.assert_route("review_begin", "workshop-review-implementation", False)
             self.cli("review", "begin")
             self.cli("review", "pass", "--reason", "OK")

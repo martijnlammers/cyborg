@@ -30,6 +30,9 @@ def parser():
     next_action.add_argument(
         "--since", help="Stop if the previous automatic decision has not progressed"
     )
+    next_action.add_argument(
+        "--context", action="store_true", help="Include status and relevant history"
+    )
     draft = commands.add_parser(
         "template", help="Preview a new document with numbered entries"
     )
@@ -150,7 +153,8 @@ def dispatch(repo, args):
     if cmd == "check":
         return checks.configure(repo, args)
     if cmd in ("status", "next"):
-        status = workflow_status(repo, feedback=args.feedback)
+        context = cmd == "next" and args.context
+        status = workflow_status(repo, feedback=args.feedback, context=context)
         if cmd == "status":
             return status
         decision = status["decision"]
@@ -158,7 +162,7 @@ def dispatch(repo, args):
             args.since is None or args.since != decision.get("progress"),
             f"No workflow progress on {decision['action']}; inspect the specialist result and history before retrying",
         )
-        return decision
+        return status if context else decision
     flow = Workflow(repo)
     if cmd == "template":
         return template(flow.folder, args.stage, args.count, args.milestone)

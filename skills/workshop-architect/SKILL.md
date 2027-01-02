@@ -57,7 +57,8 @@ return it to [Refine](../workshop-refine/SKILL.md) before drafting.
 
 ## Draft and save
 
-For an initiative with `state.json`, check `workshop status` for the
+For an initiative with `state.json`, check the manager's current snapshot
+(standalone: `workshop status`) for the
 correct slug and current milestones. For a new document use
 `workshop template architecture --count <N>`. Include a decision ID even when
 keeping the existing design. Preview exact UTF-8 Markdown on stdin with

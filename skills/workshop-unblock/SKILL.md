@@ -25,12 +25,13 @@ is unclear, ask one focused question in chat rather than guessing.
 ## CLI-managed initiatives
 
 If `state.json` exists, use the CLI instead of the manual file, counter
-and live amendment steps below. Confirm `workshop status` identifies the
+and live amendment steps below. Confirm the manager's current snapshot
+(standalone: `workshop status`) identifies the
 blocked task. Use `workshop recover begin --reason "<redacted rationale>"`
 once per new attempt. For a manager delegation add `--managed` to `begin`
 so the CLI tracks candidate handoffs. In that mode report **Unblock →
 Workshop Manager** with the open attempt. End only the Unblock role.
-In the same turn the manager must now run `workshop next --since
+In the same turn the manager must now run `workshop next --context --since
 <pre-handoff-progress>` and coordinate the returned action.
 On return with a candidate verdict, verify the attempt and revision
 before recording it.
