@@ -10,7 +10,7 @@ Skip the next paragraph unless Workshop Manager explicitly delegated this
 assignment in the current turn.
 
 On a [managed handoff](../workshop/SKILL.md#managed-handoff), return the
-acceptance question, complete draft awaiting approval, blocker or published
+acceptance question, blocker or published
 task IDs and revision as **Tasks → Workshop Manager** and stop. This
 replaces direct reporting to Unblock during recovery. Do not start review.
 For `recover_tasks`, reassess only the candidate. After a successful
@@ -100,10 +100,17 @@ Source: [Milestone 5](../../milestones.md) - Verify Ansible access to the Window
   - Evidence: Retain the command, exit code and redacted host result showing `win01` and `pong`.
 ````
 
-## Approve and save
+## Save task drafts
+
+For managed `define_tasks`, apply the feedback from status to the current
+plan and design. For essential questions, record
+`workshop clarify --reason "<question>"` and return the question.
+Otherwise preview and publish all task drafts as below immediately.
+Return task IDs, changes and revision. Display and consent instructions
+below are standalone only. Publication saves drafts, not proposal approval.
 
 For an initiative with `state.json`, check `workshop status` for the
-correct slug and approved architecture. For new documents use
+correct slug and current architecture. For new documents use
 `workshop template tasks --milestone <NN> --count <N>`. Follow the exact example syntax,
 including the Source line. Declare prerequisites as an optional task field
 `  - Depends on: M01-T01, M01-T02`. Before displaying each draft, send a

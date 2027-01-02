@@ -1,6 +1,6 @@
 ---
 name: workshop-architect
-description: Assess how approved Workshop milestones fit the existing codebase before task planning. Use to identify justified scalability and maintainability work, agree on technical decisions and save architecture.md.
+description: Assess how Workshop milestones fit the existing codebase before task planning. Use to identify justified scalability and maintainability work, agree on technical decisions and save architecture.md.
 ---
 
 # Workshop Architect
@@ -10,7 +10,7 @@ without manager labels. Skip the next paragraph unless Workshop Manager
 explicitly delegated this assignment in the current turn.
 
 On a [managed handoff](../workshop/SKILL.md#managed-handoff), return the
-design question, exact draft awaiting approval, blocker or saved decision
+design question, blocker or saved decision
 IDs and revision as **Architect → Workshop Manager** and stop. Report plan
 conflicts and recovery results there instead of to Refine or Unblock.
 For `recover_architecture`, reassess only the candidate. After a successful
@@ -34,7 +34,7 @@ what exists rather than inventing a baseline.
 
 ## Challenge the design
 
-Start with the simplest implementation of the approved milestones. Check
+Start with the simplest implementation of the current milestones. Check
 where realistic growth in data, traffic or supported variants would cause
 unbounded work, contention, duplication or coupling. Consider compatibility,
 failure handling, observability and testability where relevant. Do not
@@ -57,8 +57,15 @@ return it to [Refine](../workshop-refine/SKILL.md) before drafting.
 
 ## Draft and save
 
+For managed `define_architecture`, reassess the current milestone draft
+against feedback and preserve unaffected decisions. For essential questions,
+record `workshop clarify --reason "<question>"` and return the question.
+Otherwise preview and publish as below immediately, even if unchanged.
+Return decision IDs, changes and revision. Display and consent instructions
+below are standalone only. Publication saves a draft, not proposal approval.
+
 For an initiative with `state.json`, check `workshop status` for the
-correct slug and approved milestones. For a new document use
+correct slug and current milestones. For a new document use
 `workshop template architecture --count <N>`. Include a decision ID even when
 keeping the existing design. Before displaying each draft, send its exact
 UTF-8 Markdown on stdin to `workshop preview architecture`. Keep the returned

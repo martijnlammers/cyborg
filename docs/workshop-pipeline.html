@@ -42,7 +42,7 @@
 <div class="canvas">
 <svg xmlns="http://www.w3.org/2000/svg" width="1220" height="1211" viewBox="0 0 1220 1211" role="img" aria-labelledby="title desc">
   <title id="title">Workshop pipeline</title>
-  <desc id="desc">Specification leads to autonomous implementation of one milestone. After feedback and policy approval, the reviewer rechecks that milestone, reopens affected tasks and verifies repairs.</desc>
+  <desc id="desc">Automatic planning and independent review lead to one proposal decision. Findings and rejection return to Refine. Authorize implementation separately for one milestone. After policy approval the reviewer rechecks that milestone and verifies repairs.</desc>
   <defs>
     <marker id="junction" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="4" refY="4">
       <circle cx="4" cy="4" r="3.5" fill="#64748b"/>
@@ -123,60 +123,54 @@
     <text class="name" x="194" y="459">/workshop-refine</text>
     <text class="detail" x="194" y="483">Define technical milestones</text>
     </g>
-    <g data-for="refine">
-    <path class="retry" d="M194 551H350Q358 551 358 543V474Q358 466 350 466H333"/>
-    <text class="fail" x="272" y="541">Revise</text>
-    </g>
     <g data-for="refine architect">
-    <path class="ok" d="M194 551V598"/>
-    <path class="split" d="M194 501V551"/>
-    <text class="pass" x="135" y="582">Approve</text>
+    <path class="flow" d="M194 501V548"/>
+    <text x="265" y="532">Automatic</text>
     </g>
-    <g data-skill="architect">
+    <g data-skill="architect" transform="translate(0 -50)">
     <rect class="skill" x="61" y="604" width="266" height="70"/>
     <text class="name" x="194" y="632">/workshop-architect</text>
     <text class="detail" x="194" y="656">Assess design and scalability</text>
     </g>
-    <g data-for="architect">
-    <path class="retry" d="M194 724H350Q358 724 358 716V647Q358 639 350 639H333"/>
-    <text class="fail" x="272" y="714">Revise</text>
-    </g>
     <g data-for="architect tasks">
-    <path class="ok" d="M194 724V771"/>
-    <path class="split" d="M194 674V724"/>
-    <text class="pass" x="135" y="755">Approve</text>
+    <path class="flow" d="M194 624V671"/>
+    <text x="265" y="655">Automatic</text>
     </g>
-    <g data-skill="tasks">
+    <g data-skill="tasks" transform="translate(0 -100)">
     <rect class="skill" x="61" y="777" width="266" height="70"/>
     <text class="name" x="194" y="805">/workshop-tasks</text>
     <text class="detail" x="194" y="829">Define acceptance criteria</text>
     </g>
-    <g data-for="tasks">
-    <path class="retry" d="M194 897H350Q358 897 358 889V820Q358 812 350 812H333"/>
-    <text class="fail" x="272" y="887">Revise</text>
-    </g>
     <g data-for="tasks review-specs">
-    <path class="ok" d="M194 897V944"/>
-    <path class="split" d="M194 847V897"/>
-    <text class="pass" x="135" y="928">Approve</text>
+    <path class="flow" d="M194 747V794"/>
+    <text x="265" y="778">Automatic</text>
     </g>
-    <g data-skill="review-specs">
+    <g data-skill="review-specs" transform="translate(0 -150)">
     <rect class="skill" x="61" y="950" width="266" height="70"/>
     <text class="name" x="194" y="978">/workshop-review-specs</text>
     <text class="detail" x="194" y="1002">Check specification coverage</text>
     </g>
-    <g data-for="review-specs refine architect tasks">
-    <path class="retry" d="M194 1070H49Q41 1070 41 1062V474Q41 467 48 467H55"/>
-    <path class="retry" d="M41 639H55"/>
-    <path class="retry" d="M41 812H55"/>
-    <text class="fail" x="117" y="1060">Reject</text>
+    <g data-for="review-specs refine proposal">
+    <path class="retry" d="M194 912H49Q41 912 41 904V474Q41 467 48 467H55"/>
+    <text class="fail" x="112" y="901">Findings</text>
+    <path class="retry" d="M194 1060H39Q31 1060 31 1052V456Q31 449 38 449H55"/>
+    <text class="fail" x="111" y="1049">Reject</text>
     </g>
-    <g data-for="review-specs implement">
-    <path class="ok" d="M194 1070V1119"/>
-    <path class="split" d="M194 1020V1070"/>
-    <text class="pass" x="236" y="1101">Pass</text>
+    <g data-for="review-specs proposal">
+    <path class="split" d="M194 870V912"/>
+    <path class="ok" d="M194 912V953"/>
+    <text class="pass" x="250" y="943">Ready</text>
+    </g>
+    <g data-node="proposal" data-for="review-specs refine implement">
+    <polygon class="input" points="71,959 337,959 317,1015 51,1015"/>
+    <text class="human" x="194" y="993">Review one proposal</text>
+    </g>
+    <g data-for="proposal implement">
+    <path class="split" d="M194 1015V1060"/>
+    <path class="ok" d="M194 1060V1119"/>
+    <text class="pass" x="256" y="1096">Approve</text>
     <polygon class="input" points="71,1125 337,1125 317,1175 51,1175"/>
-    <text class="human" x="194" y="1156">Select one milestone</text>
+    <text class="human" x="194" y="1156">Authorize one milestone</text>
     <path class="flow stage" d="M327 1150H370Q380 1150 380 1140V494Q380 484 390 484H444"/>
     </g>
   </g>
@@ -265,11 +259,11 @@
   <section>
     <div>
     <h2>1. Pre-implementation specification</h2>
-    <p>Start with the outcome you need. Approve the brief, delivery plan,
-      design and acceptance checks for each milestone.</p>
-    <p><strong>Before implementation:</strong> Review Specs checks whether passing every task
-      would prove the original request. Resolve gaps or clarify missing information
-      before selecting one milestone.</p>
+    <p>After discovery, Refine, Architect, Tasks and Review Specs run automatically.
+      Clarification, missing evidence or a repeated finding pauses the loop.</p>
+    <p><strong>One decision:</strong> Review findings or your rejection return to Refine
+      without changing the intent. After fresh review, see changes first, then the
+      complete proposal. Approval does not authorize implementation.</p>
     </div>
     <footer>
       <h3>Specification artifacts</h3>

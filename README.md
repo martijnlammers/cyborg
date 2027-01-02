@@ -61,32 +61,44 @@ workshop template milestones --count 2
 workshop status
 ```
 
-For conversational approvals, pipe the proposed UTF-8 Markdown to
-`workshop preview <stage>` before showing it in chat. Keep its `approval`
-fingerprint in the conversation. Only after explicit approval, send the same
-content to `workshop publish <stage> --approval <fingerprint>`. Both commands
+Pipe UTF-8 Markdown to `workshop preview <stage>`, then send identical
+content to `workshop publish <stage> --approval <fingerprint>`. The `approval`
+fingerprint binds the content and context, not human consent. For discovery,
+show the preview and wait for explicit approval unless capturing directly.
+For planning, publish drafts automatically without intermediate approvals. Both commands
 take `--title "Export readings" --base main` for a new `intent` (optional
 `--jira KEY-123`). For `milestones` and `architecture` send one document;
 for `tasks` send a JSON object mapping every milestone number to its full
 Markdown, e.g. `{"01":"...","02":"..."}`. Preview writes no draft. Publication
-uses the transaction journal for the documents and their approval record.
+uses the transaction journal for the documents and their workflow record.
 After an interruption, the next command on the same branch finishes the
 publication. If a target or an upstream specification changed, recovery
 stops and identifies the conflicting path. Preserve external edits separately
 and reconcile the conflict before retrying.
-The fingerprint binds content and context, not the identity of the approver.
-Keep the original fingerprint when publishing; never regenerate it after
-approval. If the text (including line endings) or workflow changes, preview
-again and obtain fresh approval. If the user declines, do not publish.
+If context changes, preview again. Never reuse consent for changed content.
 
-The file-based commands above remain available for manual use.
-Intent needs a nonempty `## Objective`. Templates return a path and Markdown
-without writing files. Replace placeholders, discuss the draft in chat and
-save only the agreed text. Record each approval against the revision from
-status, e.g. `workshop approve milestones <digest>`. Repeat for `architecture`
-and `tasks` (use `workshop template tasks --milestone 1 --count 3` per
-milestone). Edits invalidate dependent approvals. Review Specs submits
-`workshop spec-review ready <tasks-digest> --reason "..."` only after review.
+Intent needs a nonempty `## Objective`. Templates return Markdown without
+writing files. Replace placeholders and publish milestones, architecture
+and tasks in order. Review Specs independently checks the complete draft:
+
+```sh
+workshop spec-review ready <tasks-digest> --reason "All outcomes covered"
+# Only after the user accepts the exact reviewed proposal:
+workshop approve proposal <tasks-digest>
+# Or, instead of approving:
+workshop reject <tasks-digest> --reason "Include export units"
+```
+
+Both `spec-review changes` and rejection send feedback to Refine. Keep the
+intent, republish each stage and review again. Show changes first, then
+the full proposal. When combining milestones, the preview lists retired
+task drafts. Publication removes only those from the unchanged rejected
+revision. Edits invalidate downstream decisions. For an essential
+question use `workshop clarify --reason "..."`. Missing evidence
+(`spec-review incomplete`), unchanged proposals and repeated findings also
+pause planning. Once resolved use `workshop resume --reason "..."`.
+On upgrade, previous stage approvals serve as reusable drafts. Unfinished
+plans still need a proposal decision; existing authorized work keeps its scope.
 If prompted, approve existing policy with `workshop approve policy <digest>`.
 
 Only the user should register trusted checks. Use project-specific commands
@@ -144,13 +156,13 @@ For development run `uv run python -m unittest discover -s tests -v` and
 ### 1. Pre-implementation specification
 
 Bring an idea, Jira ticket or Confluence page
-to Discover for discussion or direct capture. You approve the
-milestones, architectural decisions and tasks, then resolve any gaps found
-by Review Specs.
+to Discover for discussion or direct capture. The manager runs Refine,
+Architect, Tasks and Review Specs automatically. Review findings or your
+rejection return to Refine. You decide once on the complete reviewed proposal.
 
 ### 2. Autonomous implementation
 
-Once the specs are **Ready**, you start
+Once the proposal is **Ready** and approved, you separately authorize
 Implement for one milestone. Each task goes through acceptance checks and
 implementation review before the next starts. Technical blockers use the
 [recovery loop](#workshop-unblock). Work stops at the milestone boundary
@@ -260,8 +272,8 @@ initiatives, record the agreed revisions as described above.
 Start with `/workshop Users need to analyze readings offline` or use
 `/workshop` on an initiative branch to resume. The manager consults
 `workshop next` and introduces the responsible specialist. In a fresh chat,
-it resumes from approved documents and recorded workflow state, not from
-unsaved drafts. For example, after milestone approval, `/workshop` introduces
+it resumes from saved drafts and recorded workflow state, not from
+unsaved drafts. For example, after milestone publication, `/workshop` introduces
 Architect without requiring you to repeat the initiative name. You can still
 invoke any specialist directly. After updating an existing installation,
 reload the agent's skills if `/workshop` isn't visible.
@@ -332,8 +344,8 @@ manage a Windows node. It then drafts an ordered list of actions ending with
 a way to verify the result. It doesn't carry out the work.
 
 Example: `/workshop-refine .workshop/export-readings-as-csv/intent.md`
-→ discuss which readings to export and how to format them → approve the
-draft in chat. Refine saves one `milestones.md` beside `intent.md`.
+→ clarify which readings to export if necessary. Refine saves one
+`milestones.md` draft beside `intent.md`.
 
 ### Workshop Architect
 
@@ -345,7 +357,7 @@ is a valid outcome.
 
 Example: `/workshop-architect export-readings-as-csv`
 
-Approve the draft in chat to save `architecture.md` beside `milestones.md`.
+Architect saves `architecture.md` beside `milestones.md`.
 Each decision has a stable ID, rationale, affected milestones and checks.
 Tasks links required checks to those IDs. Review Specs independently
 challenges the design and its coverage. Implement follows the decisions
@@ -380,7 +392,7 @@ Example task from `/workshop-tasks setup-ansible`:
 
   - **Evidence:** Retain the command, exit code and redacted host output.
 
-After you approve the draft in chat, the skill saves one `tasks.md` per
+The skill saves one `tasks.md` draft per
 milestone, each referencing its number and wording in `milestones.md`:
 
 ```text
@@ -404,7 +416,7 @@ ping as insufficient proof that Ansible can run a Windows module.
 
 The review reports **Ready**, **Changes needed** or **Incomplete** in chat,
 with a coverage table and suggested corrections. It doesn't edit specifications or
-run tests. **Ready** means the plan is ready to build, not that it works.
+run tests. **Ready** means the proposal can be presented for approval.
 
 ### Workshop Implement
 
