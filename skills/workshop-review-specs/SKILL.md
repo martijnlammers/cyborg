@@ -59,6 +59,13 @@ empty, unreadable or stale inputs by path. Review what remains possible.
 
 ## Check alignment in both directions
 
+For Lightweight, independently check eligibility against the code and the
+recorded assessment. A brief decision is sufficient if the existing pattern
+fits and the combined task proves the outcome. Do not waive any checks.
+If a new risk makes Lightweight unsuitable, record `workshop escalate
+--reason "<risk>"` instead of a verdict on the obsolete plan and return.
+For a recovery candidate, report the risk to Unblock before promotion.
+
 1. For every requested outcome and constraint, trace the milestones that deliver
    it, the task IDs that check it and the evidence that would demonstrate it.
    Identify gaps explicitly, including missing end-to-end checks.

@@ -32,6 +32,10 @@ once before assessing a task or entire policy sweep. Use the supplied
 an interrupted round: record `workshop review
 interrupt --reason "<explanation>"` and require fresh verification.
 
+If new risk invalidates Lightweight, interrupt the open review with the
+reason, then run `workshop escalate --reason "<risk>"` and return for
+Full planning. Do not use this to reset review limits or for ordinary fixes.
+
 Apply the review criteria below, then submit `workshop review
 <pass|changes|incomplete> --reason "<redacted findings and evidence>"`.
 For policy changes needed, include `--affected` followed by only the IDs

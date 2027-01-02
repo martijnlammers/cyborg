@@ -265,6 +265,7 @@ class Repository:
             "base_commit": head,
             "approvals": {"intent": revision},
             "drafts": {"intent": revision},
+            "assessment": None,
             "completed": [],
             "rounds": {},
             "blockers": {},

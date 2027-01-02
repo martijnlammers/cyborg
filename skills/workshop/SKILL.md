@@ -61,14 +61,27 @@ decisions, blockers or unavailable specialists rather than guessing.
 
 ## One proposal after discovery
 
-For `define_milestones`, `define_architecture`, `define_tasks` and `spec_review`,
+For `assess`, pass the approved intent and exact decision revision to
+Assess. Do not add a human gate or repeat a recorded assessment.
+For `define_lightweight`, request one combined submission from Refine;
+for Full use the existing stages. Follow the returned decision after
+feedback, never infer the path from file presence.
+
+If a specialist identifies a material risk that rules out Lightweight,
+have it record `workshop escalate --reason "<risk>"` before returning.
+This switches planning to Full, not routine recovery. Pass `suspended_task`
+and the risk to planners. Preserve its identity and edits. Require a fresh
+reviewed proposal, explicit approval and separate authorization. After
+authorization follow the CLI; never start a suspended task a second time.
+
+For `define_lightweight`, `define_milestones`, `define_architecture`, `define_tasks` and `spec_review`,
 follow automatic coordination below. Pass the current drafts, approved intent,
 `status.feedback` and relevant history (including clarification answers).
 These are not approval gates. For each managed `define_*` assignment,
 request preview and publication in the same handoff. The CLI's `approval`
 fingerprint binds the preview, not human consent. Never forward a standalone
 approval request for an intermediate draft. Keep drafts out of chat. Reuse valid
-work, but after feedback always go through Refine, Architect, Tasks and fresh
+work, but after feedback always go through the selected planning path and fresh
 independent review. Never infer consent from publication or a Ready verdict.
 
 For a necessary planning question, have the drafting specialist record
