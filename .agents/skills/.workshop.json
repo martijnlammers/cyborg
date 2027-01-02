@@ -1,12 +1,12 @@
 {
-  "workshop": "42c09e1d5e0071d22cf11c11babedcd43fdc9ba7466b0d249922e33e5598902c",
-  "workshop-architect": "cc04a9d0d91a0e92f3dfc1ace99eb2a0f2b7176030ba69528fc432adc8fc2cab",
+  "workshop": "f0fc8dbe105d8b6296f6e0fe073284c54923777c02912af3fb9255c15ffe8f58",
+  "workshop-architect": "a5e281960276acf3cf78ee4b35c02d41708bb74188881200619d5fd8798e3a02",
   "workshop-discover": "f9d6a3a96c97426b47dfad251d45a5b588f45556e4099689d306189528d36cfc",
-  "workshop-implement": "ddc8ee3f8b782dfd3c11e446fc91d17e85bfbd029fe5a67d11d2d735ce5bf3ba",
-  "workshop-quality-assurance": "1a5add790200926e92e9c27ce3669e8205d157f04f1c370bfd70fb3d5959a3b5",
-  "workshop-refine": "9b69bdc1a8ab23109bd89eefda0ed5f9bdc4bac6e59f3158b2b5b81b6320ede1",
-  "workshop-review-implementation": "0ee7cacd92f81384a0e627787a36fb85c9f64d5a5bd1788d195a5d6389c9812c",
-  "workshop-review-specs": "6e192c008c7b9a6c359f944b9aba3e48c23663edc2c828985ecb41669cf2bedc",
-  "workshop-tasks": "703e017be099c02efb4e94441ca2c4408d257e5e87a67251925e754a17d080b9",
-  "workshop-unblock": "cb5882d128b97eb571329f54a7df468611aa43a604b2a442ed78c47445bd70d2"
+  "workshop-implement": "9249e1980156b962d53234c820f96f1a97ecde67529066b9c6dea34aafef26cf",
+  "workshop-quality-assurance": "e4b73715db2f9225a969078be00a51c00b3358a4652a82e3e1e5b3397b017f6f",
+  "workshop-refine": "b62bd20ba54b0cbde9cad46e8ef56e0065d0ff986a3e645ae9d124e7088b1efc",
+  "workshop-review-implementation": "2c047c8ff5bb4c61564366dcd34a443d8f1386a30bd80d99fdad379b23b42997",
+  "workshop-review-specs": "5fa7b75fcc078d1d99a800edc4e067fa0d3be07b72c84e38b83f49878f357897",
+  "workshop-tasks": "a41d90a3d048ff70794eab1c30d86da09ea1fd5af430d04873259273cf4f7043",
+  "workshop-unblock": "c26e8dea4c422404ea62980e4b69319dbe2af1036a9042bc85ade6843029c686"
 }

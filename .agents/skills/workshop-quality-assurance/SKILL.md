@@ -108,7 +108,8 @@ unclear. Never default to the next unchecked milestone. The rules are shared,
 but only this milestone may be reopened or repaired. Use the same policy
 revision and original milestone baseline throughout the following loop:
 
-For an initiative with `state.json`, check `workshop status` for the
+For an initiative with `state.json`, check the manager's current snapshot
+(standalone: `workshop status`) for the
 intended slug. In managed mode, after explicit human approval of the
 displayed validated policy, record that exact digest on the user's behalf.
 Otherwise have the human record the validated policy revision with

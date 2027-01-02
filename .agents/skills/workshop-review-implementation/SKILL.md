@@ -14,7 +14,7 @@ Manager is the calling coordinator. Return the recorded round, verdict,
 affected IDs, report and evidence or blocker there, not directly to
 Implement or Quality Assurance. Never start repairs.
 This return ends only the reviewer role. In the same turn the manager
-must now run `workshop next --since <pre-handoff-progress>` and follow
+must now run `workshop next --context --since <pre-handoff-progress>` and follow
 the returned decision.
 
 Review independently; do not fix code, rewrite criteria, change policy,
@@ -24,10 +24,12 @@ or report them in chat for a standalone review.
 ## CLI-managed initiatives
 
 When `state.json` exists, the CLI replaces all manual round counting,
-history writes and checkbox changes below. Check `workshop status` against
+history writes and checkbox changes below. Check the manager's current
+snapshot (standalone: `workshop status`) against
 the requested slug, task IDs, mode and evidence. Run `workshop review begin`
-once before assessing a task or entire policy sweep. Use `workshop history`
-for prior rounds. Never reset an interrupted round: record `workshop review
+once before assessing a task or entire policy sweep. Use the supplied
+`reviews` for prior rounds, or `workshop history` if missing. Never reset
+an interrupted round: record `workshop review
 interrupt --reason "<explanation>"` and require fresh verification.
 
 Apply the review criteria below, then submit `workshop review

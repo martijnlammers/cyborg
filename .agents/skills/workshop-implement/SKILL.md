@@ -27,7 +27,9 @@ meets the agreed behaviour. Optimize for ease of maintenance, not line count.
 When the initiative contains `state.json`, the following controls replace
 manual task selection, baseline bookkeeping and state changes below:
 
-- Check `workshop status` for the correct slug, approvals and next action.
+- Check the manager's current snapshot (standalone: `workshop status`)
+  for the correct slug, approvals and next action. Reuse supplied documents
+  only when their revisions and task completion state still match.
   A Ready verdict alone is not consent. At `approve_proposal` return to the
   manager for the user's decision before seeking milestone authorization.
   Resolve missing reviews as described below. Never register or weaken
@@ -137,7 +139,7 @@ resume outstanding findings and stop if the five rounds are exhausted.
    rerun all milestone scenarios, including previously checked tasks.
 4. **Review:** For a managed assignment, report **Implement → Workshop
    Manager** with the evidence from steps 1-3. End only the Implement role;
-   the manager must now run `workshop next --since <pre-handoff-progress>`.
+   the manager must now run `workshop next --context --since <pre-handoff-progress>`.
    Standalone only: invoke [Review Implementation](../workshop-review-implementation/SKILL.md)
    with the slug, milestone, task ID, original baseline, complete change
    and fresh redacted acceptance evidence. On **Changes needed** before

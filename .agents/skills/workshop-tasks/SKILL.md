@@ -102,7 +102,8 @@ Source: [Milestone 5](../../milestones.md) - Verify Ansible access to the Window
 
 ## Save task drafts
 
-For an initiative with `state.json`, check `workshop status` for the
+For an initiative with `state.json`, check the manager's current snapshot
+(standalone: `workshop status`) for the
 correct slug and current architecture. For new documents use
 `workshop template tasks --milestone <NN> --count <N>`. Follow the exact example syntax,
 including the Source line. Declare prerequisites as an optional task field
