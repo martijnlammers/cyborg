@@ -55,12 +55,21 @@ def parser():
     )
     new.add_argument("--jira")
     new.add_argument("--base")
+    assess = commands.add_parser("assess", help="Record evidence for the approved intent")
+    assess.add_argument("revision")
+    assess.add_argument("--reason", required=True)
+    assess.add_argument("--risk", action="append", default=[])
+    for flag in ("clear", "isolated", "existing-pattern", "known-check"):
+        assess.add_argument("--" + flag, action="store_true")
+    commands.add_parser(
+        "escalate", help="Suspend Lightweight work and require Full planning"
+    ).add_argument("--reason", required=True)
     for name, help_text in (
         ("preview", "Fingerprint a proposed specification from stdin without saving"),
         ("publish", "Save an approved intent or a previewed planning draft"),
     ):
         sub = commands.add_parser(name, help=help_text)
-        sub.add_argument("stage", choices=STAGES)
+        sub.add_argument("stage", choices=(*STAGES, "lightweight"))
         sub.add_argument("--title", help="New initiative title (intent only)")
         sub.add_argument("--base")
         sub.add_argument("--jira")
@@ -164,6 +173,14 @@ def dispatch(repo, args):
         )
         return status if context else decision
     flow = Workflow(repo)
+    if cmd == "escalate":
+        return flow.escalate(args.reason)
+    if cmd == "assess":
+        return flow.assess(
+            args.revision, args.reason, args.risk,
+            clear=args.clear, isolated=args.isolated,
+            existing_pattern=args.existing_pattern, known_check=args.known_check,
+        )
     if cmd == "template":
         return template(flow.folder, args.stage, args.count, args.milestone)
     if cmd == "history":

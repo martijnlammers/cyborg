@@ -10,6 +10,7 @@ from .specs import (
     Specs,
     checkbox,
     documents,
+    lightweight_documents,
     milestone,
     policy_files,
     task_path,
@@ -64,7 +65,7 @@ def workflow_status(repo, *, feedback=False, context=False):
                 "discover",
                 True,
                 "No initiative exists on the current branch.",
-                after_approval=PLANNERS["milestones"],
+                after_approval="workshop-assess",
             ),
         }
     flow = Workflow(repo)
@@ -102,6 +103,7 @@ class Workflow:
         if "drafts" not in state:
             self.load_legacy_plan()
         self.pending = self.specs.pending(state["drafts"])
+        self.lightweight = (state.get("assessment") or {}).get("tier") == "lightweight"
         self.writes = {}
 
     def load_legacy_plan(self):
@@ -225,9 +227,16 @@ class Workflow:
 
         if state.get("feedback"):
             info["feedback"] = state["feedback"]
+        if "assessment" in state:
+            info["assessment"] = state["assessment"]
+        if state.get("suspended"):
+            info["suspended_task"] = state["suspended"]["key"]
         if state.get("spec_pause"):
             info["spec_pause"] = state["spec_pause"]
             return choose("blocked", None, True, state["spec_pause"])
+        if self.pending != "intent" and state.get("assessment", {}) is None:
+            context["revision"] = self.specs.revisions["intent"]
+            return choose("assess", "workshop-assess", False, "Assess the approved intent.")
         if self.pending:
             stage = self.pending
             info["problem"] = self.specs.problem
@@ -241,12 +250,21 @@ class Workflow:
             if stage not in self.specs.revisions and f"{stage}.md" in self.specs.docs:
                 return choose("blocked", None, True, self.specs.problem)
             if stage == "intent":
-                if state.get("feedback") or stage not in self.specs.revisions:
+                if (
+                    state.get("feedback")
+                    or state.get("suspended")
+                    or stage not in self.specs.revisions
+                ):
                     return choose("blocked", None, True, "Restore the original intent.")
-                context["after_approval"] = PLANNERS["milestones"]
+                context["after_approval"] = (
+                    "workshop-assess" if "assessment" in state else PLANNERS["milestones"]
+                )
                 return choose(
                     "approve_intent", PLANNERS[stage], True, "Intent changed."
                 )
+            if self.lightweight:
+                return choose("define_lightweight", PLANNERS["milestones"], False,
+                              "Prepare the combined plan and acceptance task.")
             return choose(
                 f"define_{stage}",
                 PLANNERS[stage],
@@ -434,10 +452,63 @@ class Workflow:
             "Authorize implementation of the selected milestone.",
         )
 
+    def assess(self, revision, reason, risks, *, clear, isolated, existing_pattern, known_check):
+        require(self.status()["decision"]["action"] == "assess", "No assessment pending")
+        require(revision == self.specs.revisions["intent"], "Stale intent")
+        require(reason.strip() and all(r.strip() for r in risks), "Explain the assessment")
+        criteria = {
+            "clear": clear,
+            "isolated": isolated,
+            "existing_pattern": existing_pattern,
+            "known_check": known_check,
+        }
+        light = all(criteria.values()) and not risks
+        assessment = {
+            "intent": revision,
+            "tier": "lightweight" if light else "full",
+            "reason": reason,
+            "risks": risks,
+            "architecture_required": not light,
+            "criteria": criteria,
+        }
+        self.state["assessment"] = assessment
+        return self.save("assessed", **assessment)
+
+    def escalate(self, reason):
+        state = self.state
+        require(
+            self.lightweight and not state["completed"],
+            "Expected unfinished Lightweight work",
+        )
+        require(reason.strip(), "Describe the new risk")
+        require(self.pending != "intent", "Restore the approved intent")
+        require(not state.get("spec_pause"), "Resolve the specification pause first")
+        revision = self.specs.revisions.get("tasks")
+        if self.active:
+            self.ready()
+            require(self.active["mode"] == "task", "Cannot escalate a policy review")
+            require(not self.active.get("open"), "Interrupt the open review first")
+            require(not self.active.get("halt"), "Resolve the halted review first")
+            require(not state.get("candidate"), "Interrupt the recovery attempt first")
+            if self.active.get("baseline"):
+                self.active["baseline_specs"] = revision
+            self.active.pop("verification", None)
+            state["suspended"] = self.active
+            state["active"] = None
+            state.pop("blocked", None)
+        assessment = state["assessment"]
+        assessment.update(
+            tier="full", architecture_required=True, reason=reason,
+            escalated_from=revision,
+        )
+        assessment["risks"] = [*assessment["risks"], reason]
+        self.return_to_refine(revision, reason)
+        return self.save("escalated", reason=reason, revision=revision)
+
     def clarify(self, reason):
         action = self.status()["decision"]["action"]
         require(
-            action in ("define_milestones", "define_architecture", "define_tasks"),
+            action in ("define_milestones", "define_architecture", "define_tasks", "define_lightweight"),
             "No automatic draft pending",
         )
         require(reason.strip(), "Supply a clarification question")
@@ -465,9 +536,19 @@ class Workflow:
             not self.active and not self.state["completed"],
             "Use recovery for an initiative with active or completed work",
         )
-        upstream = STAGES[: STAGES.index(stage)]
-        require(self.pending not in upstream, f"Resolve {self.pending} first")
-        if stage == "tasks":
+        require("assessment" not in self.state or self.state["assessment"],
+                "Assess the intent first")
+        require(self.lightweight == (stage == "lightweight"), "Wrong planning path")
+        if not self.lightweight:
+            upstream = STAGES[: STAGES.index(stage)]
+            require(self.pending not in upstream, f"Resolve {self.pending} first")
+        if self.lightweight:
+            require(self.pending != "intent", "Resolve intent first")
+            updates = lightweight_documents(
+                json.loads(content, object_pairs_hook=unique_task_documents)
+            )
+            stage = "tasks"
+        elif stage == "tasks":
             tasks = json.loads(content, object_pairs_hook=unique_task_documents)
             require(
                 isinstance(tasks, dict)
@@ -480,6 +561,18 @@ class Workflow:
             updates = {stage + ".md": content}
         proposed = Specs(self.specs.docs | updates, self.state["completed"])
         require(stage in proposed.revisions, proposed.problem)
+        if stage == "tasks":
+            assessment = self.state.get("assessment") or {}
+            require(
+                proposed.validate() != assessment.get("escalated_from"),
+                "Revise the plan to address the escalation",
+            )
+            suspended = self.state.get("suspended")
+            if suspended:
+                require(
+                    proposed.next_task() == suspended["key"],
+                    "Preserve the suspended task as the next task",
+                )
         retired = []
         if stage == "milestones":
             previous = self.state.get("feedback", {}).get("revision")
@@ -558,10 +651,13 @@ class Workflow:
                 stage == "intent" and self.pending == stage, "Expected pending intent"
             )
             require(
-                not state["completed"] and not state.get("feedback"),
+                not state["completed"] and not state.get("feedback") and not state.get("suspended"),
                 "Preserve the original intent",
             )
             require(self.specs.revisions.get(stage) == revision, "Intent changed")
+            state["approvals"]["intent"] = revision
+            if "assessment" in state:
+                state["assessment"] = None
             state["drafts"] = {"intent": revision}
             self.invalidate_proposal()
         state.pop("authorized_milestone", None)
@@ -602,6 +698,9 @@ class Workflow:
         task = self.specs.next_task(number)
         require(task, "No eligible task in the selected scope")
         require(state["rounds"].get(task, 0) < LIMIT, "Review budget exhausted")
+        if state.get("suspended"):
+            require(task == state["suspended"]["key"], "Authorize the suspended task first")
+            state["active"] = state.pop("suspended")
         state["authorized_milestone"] = number
         return self.save(
             "authorized",
@@ -667,9 +766,9 @@ class Workflow:
         )
         return self.active
 
-    def revision(self, files, suite):
+    def revision(self, files, suite, *, specs=None):
         return fingerprint(
-            [self.specs.validate(), self.policy, files, suite, self.active["key"]]
+            [specs or self.specs.validate(), self.policy, files, suite, self.active["key"]]
         )
 
     def fresh(self):
@@ -692,8 +791,10 @@ class Workflow:
                 "Worktree changed before baseline",
             )
         else:
+            # Escalation preserves the original baseline, not the old verification.
             require(
-                active["baseline"]["revision"] == self.revision(starting_files, suite),
+                active["baseline"]["revision"]
+                == self.revision(starting_files, suite, specs=active.get("baseline_specs")),
                 "Restore the trusted checks used for the baseline before verifying",
             )
         revision = self.revision(files, suite)
@@ -937,6 +1038,7 @@ class Workflow:
                 state["ready"] = revision
                 state.pop("blocked")
                 self.active.pop("baseline", None)
+                self.active.pop("baseline_specs", None)
                 self.active.pop("verification", None)
                 self.active["restart"] = checks.snapshot(self.repo)
                 state.pop("candidate")

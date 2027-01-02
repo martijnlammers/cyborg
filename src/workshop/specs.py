@@ -67,6 +67,28 @@ def task_path(number):
     return f"milestones/{number}/tasks.md"
 
 
+def lightweight_documents(plan):
+    fields = {"title", "approach", *FIELDS}
+    require(isinstance(plan, dict) and plan.keys() == fields,
+            "Supply title, approach and all acceptance fields")
+    require(all(isinstance(v, str) and v.strip() and len(v.splitlines()) == 1
+                and v == v.strip() for v in plan.values()),
+            "Use one nonempty line per Lightweight field")
+    title = plan["title"]
+    lines = [
+        f"# Milestone 1: {title}", "",
+        f"Source: [Milestone 1](../../milestones.md) - {title}", "",
+        f"- [ ] **M01-T01 - {title}**",
+        "  - [A01](../../architecture.md)",
+        *(f"  - {field}: {plan[field]}" for field in FIELDS),
+    ]
+    return {
+        "milestones.md": f"1. {title}\n",
+        "architecture.md": f"A01: {plan['approach']}\n",
+        task_path("01"): "\n".join(lines) + "\n",
+    }
+
+
 def checkbox(text, task, checked):
     matches = [m for m in TASK.finditer(text) if m[2] == task]
     require(len(matches) == 1, f"Expected exactly one task {task}")

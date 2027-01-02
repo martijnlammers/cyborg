@@ -112,20 +112,25 @@
       <path class="retry" d="M194 347H350Q358 347 358 339V151Q358 143 350 143H346"/>
       <text class="fail" x="272" y="337">Revise</text>
     </g>
-    <g data-for="discover refine">
-      <path class="ok" d="M194 347V425"/>
+    <g data-skill="assess" data-for="discover refine">
+      <path class="ok" d="M194 347V365M194 407V425"/>
       <path class="split" d="M194 297V347"/>
-      <text class="pass" x="135" y="391">Approve</text>
-      <text x="267" y="391">Save intent.md</text>
+      <text class="pass" x="113" y="360">Approve intent</text>
+      <rect class="skill" x="61" y="371" width="266" height="36"/>
+      <text class="name" x="194" y="395">/workshop-assess</text>
     </g>
     <g data-skill="refine" data-for="unblock">
     <rect class="skill" x="61" y="431" width="266" height="70"/>
     <text class="name" x="194" y="459">/workshop-refine</text>
-    <text class="detail" x="194" y="483">Define technical milestones</text>
+    <text class="detail" x="194" y="483">Milestones or combined plan</text>
     </g>
     <g data-for="refine architect">
     <path class="flow" d="M194 501V548"/>
-    <text x="265" y="532">Automatic</text>
+    <text x="265" y="532">Full</text>
+    </g>
+    <g data-for="refine review-specs">
+    <path class="flow" d="M327 467H355V835H333"/>
+    <text transform="translate(348 650) rotate(-90)">Lightweight</text>
     </g>
     <g data-skill="architect" transform="translate(0 -50)">
     <rect class="skill" x="61" y="604" width="266" height="70"/>
@@ -259,7 +264,8 @@
   <section>
     <div>
     <h2>1. Pre-implementation specification</h2>
-    <p>After discovery, Refine, Architect, Tasks and Review Specs run automatically.
+    <p>Assess selects Lightweight (Refine combines planning and acceptance)
+      or Full (Refine, Architect and Tasks). Both go to Review Specs.
       Clarification, missing evidence or a repeated finding pauses the loop.</p>
     <p><strong>One decision:</strong> Review findings or your rejection return to Refine
       without changing the intent. After fresh review, see changes first, then the
@@ -285,6 +291,8 @@
     <h2>2. Autonomous implementation</h2>
     <p>Implement works through one milestone, task by task. The CLI checks off
       a task only after a reviewer passes the verified change.</p>
+    <p><strong>Escalation:</strong> If Lightweight becomes unsafe, pause for Full
+      planning, fresh review, proposal approval and renewed authorization.</p>
     <p><strong>Recovery:</strong> Unblock can revise affected specifications without new
       approvals, preserving the original intent. Work resumes only after a fresh
       specification review passes.</p>

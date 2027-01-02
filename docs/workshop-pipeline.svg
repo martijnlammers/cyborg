@@ -71,20 +71,25 @@
       <path class="retry" d="M194 347H350Q358 347 358 339V151Q358 143 350 143H346"/>
       <text class="fail" x="272" y="337">Revise</text>
     </g>
-    <g data-for="discover refine">
-      <path class="ok" d="M194 347V425"/>
+    <g data-skill="assess" data-for="discover refine">
+      <path class="ok" d="M194 347V365M194 407V425"/>
       <path class="split" d="M194 297V347"/>
-      <text class="pass" x="135" y="391">Approve</text>
-      <text x="267" y="391">Save intent.md</text>
+      <text class="pass" x="113" y="360">Approve intent</text>
+      <rect class="skill" x="61" y="371" width="266" height="36"/>
+      <text class="name" x="194" y="395">/workshop-assess</text>
     </g>
     <g data-skill="refine" data-for="unblock">
     <rect class="skill" x="61" y="431" width="266" height="70"/>
     <text class="name" x="194" y="459">/workshop-refine</text>
-    <text class="detail" x="194" y="483">Define technical milestones</text>
+    <text class="detail" x="194" y="483">Milestones or combined plan</text>
     </g>
     <g data-for="refine architect">
     <path class="flow" d="M194 501V548"/>
-    <text x="265" y="532">Automatic</text>
+    <text x="265" y="532">Full</text>
+    </g>
+    <g data-for="refine review-specs">
+    <path class="flow" d="M327 467H355V835H333"/>
+    <text transform="translate(348 650) rotate(-90)">Lightweight</text>
     </g>
     <g data-skill="architect" transform="translate(0 -50)">
     <rect class="skill" x="61" y="604" width="266" height="70"/>

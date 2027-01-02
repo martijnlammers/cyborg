@@ -9,7 +9,7 @@ what to build; the CLI records approvals, runs checks and applies transitions.
 ### Install from GitHub
 
 Install [uv](https://docs.astral.sh/uv/) and Git. Install the CLI (Python 3.11+)
-once, then run `workshop init` in each project where you want the ten skills.
+once, then run `workshop init` in each project where you want the eleven skills.
 You don't need to clone Workshop.
 
 ```sh
@@ -62,6 +62,9 @@ blocked decisions rather than guessing the next specialist. For example:
 ```sh
 # Discover: only after approval or explicit direct capture
 workshop new "Export readings" --intent /path/outside/project/intent.md --base main
+workshop next
+# Full example: use the intent revision returned above
+workshop assess <intent-revision> --reason "New export format needs design"
 workshop template milestones --count 2
 workshop status
 ```
@@ -161,8 +164,8 @@ For development run `uv run python -m unittest discover -s tests -v` and
 ### 1. Pre-implementation specification
 
 Bring an idea, Jira ticket or Confluence page
-to Discover for discussion or direct capture. The manager runs Refine,
-Architect, Tasks and Review Specs automatically. Review findings or your
+to Discover for discussion or direct capture. After intent approval, Assess
+selects a planning path without a new approval gate. Review findings or your
 rejection return to Refine. You decide once on the complete reviewed proposal.
 
 ### 2. Autonomous implementation
@@ -339,6 +342,33 @@ uncommitted files are not isolated by switching branches.
 You can ignore `.workshop/` in Git to keep initiative files local. Workshop
 can resume them in the same checkout, but a fresh clone will not include
 ignored files that were never committed.
+
+### Workshop Assess
+
+Use `/workshop-assess <idea>` for a read-only recommendation before
+discovery. In a new initiative, Assess records evidence once against the
+approved intent. `workshop status` includes the assessment. Existing
+initiatives without this field keep Full planning.
+
+`workshop assess <intent-revision> --reason "..."` selects Lightweight
+only with `--clear --isolated --existing-pattern --known-check` and no
+`--risk "..."` flags. Missing evidence, uncertainty or material risk means
+Full: Refine, Architect, Tasks. Both paths require independent Review Specs.
+
+For Lightweight, Refine sends one JSON object to `preview lightweight`
+and `publish lightweight` using the same fingerprint protocol as Full.
+Supply `title`, `approach`, `Given`, `When`, `Then`, `Expected result` and
+`Evidence` as single-line strings. The CLI writes the milestone, decision
+and linked task together. No separate assessment document is needed.
+
+If new evidence rules out Lightweight, `workshop escalate --reason "risk"`
+returns the initiative to Full planning. Interrupt any open review or
+recovery candidate first. The CLI keeps the intent, edits, baseline and
+rounds, and exposes `suspended_task` during replanning. Keep that task
+first. A revised plan must pass independent review and receive fresh
+proposal approval and separate authorization. Authorization restores the
+task directly; verify again before implementation review. Ordinary fixes
+and in-scope recovery do not require escalation.
 
 ### Workshop Refine
 
